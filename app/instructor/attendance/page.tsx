@@ -1,12 +1,14 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Calendar, Users, CheckCircle2, XCircle, Clock, MapPin, Video, Search, Filter, ShieldCheck } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { Calendar, CheckCircle2, XCircle, Clock, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
+import { MotifLoadingState } from "@/components/brand/motifs"
 import { useToast } from "@/hooks/use-toast"
 import { useAuthStore } from "@/lib/store"
 import type { ClassSession, AttendanceRecord } from "@/lib/types"
@@ -41,13 +43,19 @@ export default function InstructorAttendancePage() {
   const [updatingStudentId, setUpdatingStudentId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
 
+  const authHeaders = useMemo(() => {
+    return token ? { Authorization: `Bearer ${token}` } : undefined
+  }, [token])
+
   // Load instructor sessions
   useEffect(() => {
+    if (!user) return
     const fetchSessions = async () => {
       setLoadingSessions(true)
       try {
         const res = await fetch("/api/sessions", {
-          headers: { Authorization: `Bearer ${token || ""}` },
+          credentials: "include",
+          headers: authHeaders,
         })
         const data = await res.json()
         if (!res.ok) throw new Error(data.error || "Failed to load sessions")
@@ -68,20 +76,19 @@ export default function InstructorAttendancePage() {
       }
     }
 
-    if (token) {
-      void fetchSessions()
-    }
-  }, [token])
+    void fetchSessions()
+  }, [user, authHeaders])
 
   // Load roster and attendance for selected session
   useEffect(() => {
-    if (!selectedSessionId || !token) return
+    if (!selectedSessionId || !user) return
 
     const fetchRoster = async () => {
       setLoadingRoster(true)
       try {
         const res = await fetch(`/api/sessions/${selectedSessionId}/attendance`, {
-          headers: { Authorization: `Bearer ${token || ""}` },
+          credentials: "include",
+          headers: authHeaders,
         })
         const data = await res.json()
         if (!res.ok) throw new Error(data.error || "Failed to load roster")
@@ -107,7 +114,7 @@ export default function InstructorAttendancePage() {
     }
 
     void fetchRoster()
-  }, [selectedSessionId, token])
+  }, [selectedSessionId, user, authHeaders])
 
   const handleMarkAttendance = async (
     member: RosterMember,
@@ -121,9 +128,10 @@ export default function InstructorAttendancePage() {
     try {
       const res = await fetch(`/api/sessions/${selectedSession.id}/attendance`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(authHeaders || {}),
         },
         body: JSON.stringify({
           studentId: member.studentId,
@@ -207,12 +215,18 @@ export default function InstructorAttendancePage() {
         </div>
 
         {sessions.length > 0 && (
-          <div className="w-full sm:w-72">
+          <div className="w-full space-y-1 sm:w-72">
+            <Label htmlFor="attendance-session-select" className="text-xs font-semibold text-[#231651]">
+              Class Session
+            </Label>
             <Select
               value={selectedSessionId}
               onValueChange={setSelectedSessionId}
             >
-              <SelectTrigger className="w-full bg-white border-border/80 text-xs sm:text-sm font-medium">
+              <SelectTrigger
+                id="attendance-session-select"
+                className="min-h-11 w-full bg-white border-border/80 text-xs sm:text-sm font-medium"
+              >
                 <SelectValue placeholder="Select class session..." />
               </SelectTrigger>
               <SelectContent>
@@ -228,17 +242,18 @@ export default function InstructorAttendancePage() {
       </div>
 
       {loadingSessions ? (
-        <div className="p-8 flex items-center justify-center min-h-[300px]">
-          <div className="text-center space-y-3">
-            <div className="w-8 h-8 border-4 border-[#231651] border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-sm text-muted-foreground">Loading instructor sessions...</p>
-          </div>
+        <div className="flex min-h-[300px] items-center justify-center p-8">
+          <MotifLoadingState label="Loading instructor class sessions..." />
         </div>
       ) : sessions.length === 0 ? (
-        <Card className="p-8 text-center border-dashed">
-          <Calendar className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-          <h3 className="font-bold text-[#231651]">No Class Sessions Found</h3>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+        <Card className="rounded-3xl border-dashed p-10 text-center">
+          <img
+            src="/images/illustrations/empty-schedule.svg"
+            alt="No class sessions scheduled"
+            className="mx-auto mb-3 h-28 w-44 object-contain"
+          />
+          <h2 className="font-display text-base font-bold text-[#231651]">No Class Sessions Found</h2>
+          <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
             There are currently no scheduled classes assigned to your instructor profile.
           </p>
         </Card>
@@ -332,8 +347,12 @@ export default function InstructorAttendancePage() {
                   </CardDescription>
                 </div>
                 <div className="relative w-full sm:w-64">
+                  <Label htmlFor="attendance-roster-search" className="sr-only">
+                    Search cohort student roster
+                  </Label>
                   <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <Input
+                    id="attendance-roster-search"
                     placeholder="Search by student name..."
                     className="pl-8 text-xs bg-white"
                     value={searchQuery}
@@ -396,8 +415,8 @@ export default function InstructorAttendancePage() {
                             variant={currentStatus === "present" ? "default" : "outline"}
                             className={
                               currentStatus === "present"
-                                ? "bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 px-3"
-                                : "text-emerald-700 border-emerald-300 hover:bg-emerald-50 text-xs h-8 px-3"
+                                ? "bg-[#0A5C4A] hover:bg-[#084A3B] text-white text-xs min-h-11 px-3.5 rounded-xl"
+                                : "text-[#0A5C4A] border-[#0A5C4A]/35 hover:bg-[#D6FFF6]/50 text-xs min-h-11 px-3.5 rounded-xl"
                             }
                             disabled={isSaving}
                             onClick={() => handleMarkAttendance(member, "present")}
@@ -411,8 +430,8 @@ export default function InstructorAttendancePage() {
                             variant={currentStatus === "late" ? "default" : "outline"}
                             className={
                               currentStatus === "late"
-                                ? "bg-amber-600 hover:bg-amber-700 text-white text-xs h-8 px-3"
-                                : "text-amber-700 border-amber-300 hover:bg-amber-50 text-xs h-8 px-3"
+                                ? "bg-amber-600 hover:bg-amber-700 text-white text-xs min-h-11 px-3.5 rounded-xl"
+                                : "text-amber-700 border-amber-300 hover:bg-amber-50 text-xs min-h-11 px-3.5 rounded-xl"
                             }
                             disabled={isSaving}
                             onClick={() => handleMarkAttendance(member, "late")}
@@ -426,8 +445,8 @@ export default function InstructorAttendancePage() {
                             variant={currentStatus === "absent" ? "default" : "outline"}
                             className={
                               currentStatus === "absent"
-                                ? "bg-rose-600 hover:bg-rose-700 text-white text-xs h-8 px-3"
-                                : "text-rose-700 border-rose-300 hover:bg-rose-50 text-xs h-8 px-3"
+                                ? "bg-rose-600 hover:bg-rose-700 text-white text-xs min-h-11 px-3.5 rounded-xl"
+                                : "text-rose-700 border-rose-300 hover:bg-rose-50 text-xs min-h-11 px-3.5 rounded-xl"
                             }
                             disabled={isSaving}
                             onClick={() => handleMarkAttendance(member, "absent")}

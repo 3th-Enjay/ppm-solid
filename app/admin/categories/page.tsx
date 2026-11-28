@@ -90,8 +90,8 @@ export default function AdminCategoriesPage() {
     try {
       setLoading(true)
       const [catRes, courseRes] = await Promise.all([
-        fetch("/api/categories"),
-        fetch("/api/courses?includeDrafts=true"),
+        fetch("/api/categories", { credentials: "include" }),
+        fetch("/api/courses?includeDrafts=true", { credentials: "include" }),
       ])
 
       if (catRes.ok) {
@@ -150,9 +150,10 @@ export default function AdminCategoriesPage() {
       setCreating(true)
       const res = await fetch("/api/categories", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ name: targetName }),
       })
@@ -202,9 +203,10 @@ export default function AdminCategoriesPage() {
       setUpdating(true)
       const res = await fetch(`/api/categories/${editingCategory.id}`, {
         method: "PUT",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ name: trimmed }),
       })
@@ -249,9 +251,8 @@ export default function AdminCategoriesPage() {
       setDeleting(true)
       const res = await fetch(`/api/categories/${deletingCategory.id}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       })
 
       const data = await res.json()

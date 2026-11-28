@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
+import { GrowthPathMotif } from "@/components/brand/motifs"
 import { useAuthStore } from "@/lib/store"
 
 export default function InstructorSettingsPage() {
@@ -66,9 +68,10 @@ export default function InstructorSettingsPage() {
 
       const res = await fetch(`/api/users/${user.id}`, {
         method: "PATCH",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           name: name.trim() || undefined,
@@ -108,26 +111,34 @@ export default function InstructorSettingsPage() {
             Back to Dashboard
           </Button>
         </Link>
-        <Card variant="elevated" className="overflow-hidden border-border/80 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white shadow-lg">
-          <CardContent className="grid gap-6 p-6 lg:grid-cols-[1.4fr_1fr] lg:p-8">
+        <Card className="relative overflow-hidden rounded-3xl border-border bg-skillup-hero py-0 text-white shadow-[var(--shadow-lifted)]">
+          <GrowthPathMotif className="pointer-events-none absolute -right-8 -bottom-6 h-40 w-64 text-[#D6FFF6] opacity-30" />
+          <CardContent className="relative z-10 grid gap-6 p-6 lg:grid-cols-[1.4fr_1fr] lg:p-8">
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full bg-blue-500/20 px-3 py-1 text-sm font-medium text-blue-300">
-                <Settings2 className="h-4 w-4" />
-                Faculty Profile & Settings
-              </div>
+              <Badge variant="mint" className="text-xs font-bold uppercase tracking-wider">
+                <Settings2 className="h-3.5 w-3.5" />
+                Faculty Profile &amp; Settings
+              </Badge>
               <div>
-                <h1 className="text-3xl font-bold tracking-tight text-white md:text-4xl">Complete your teaching profile</h1>
-                <p className="mt-2 max-w-2xl text-slate-300 text-sm">
-                  Provide your software engineering background, technical specialties, and industry experience so students understand your faculty expertise.
+                <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                  Complete your teaching profile
+                </h1>
+                <p className="mt-2 max-w-2xl text-sm text-[#E8E3F5]/90">
+                  Provide your technology background, specialties, and industry experience so students understand your
+                  faculty expertise.
                 </p>
               </div>
             </div>
-            <div className="rounded-2xl border border-slate-700/80 bg-slate-800/60 p-5 shadow-sm backdrop-blur-sm">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Profile Completeness</p>
-              <p className="mt-1 text-3xl font-bold text-white">{completion}%</p>
-              <Progress value={completion} className="mt-3 h-2" />
-              <p className="mt-3 text-xs text-slate-400">
-                A thorough technical bio, clear specialties, and years of engineering experience build learner confidence in your courses.
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-sm">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#E8E3F5]">Profile Completeness</p>
+              <p className="mt-1 font-display text-3xl font-extrabold text-[#D6FFF6]">{completion}%</p>
+              <Progress
+                value={completion}
+                className="mt-3 h-2 bg-white/15 [&_[data-slot=progress-indicator]]:bg-[#D6FFF6]"
+              />
+              <p className="mt-3 text-xs text-[#E8E3F5]/85">
+                A thorough technical bio, clear specialties, and years of experience build learner confidence in your
+                courses.
               </p>
             </div>
           </CardContent>
@@ -201,8 +212,8 @@ export default function InstructorSettingsPage() {
                 placeholder="TypeScript, Node.js, PostgreSQL, Distributed Systems, Cloud Architecture"
               />
             </div>
-            <Button onClick={handleSave} disabled={saving} className="bg-blue-600 text-white hover:bg-blue-700">
-              <Save className="mr-2 h-4 w-4" />
+            <Button onClick={handleSave} variant="cta" disabled={saving} className="min-h-11 rounded-xl">
+              <Save className="h-4 w-4" />
               {saving ? "Saving..." : "Save Changes"}
             </Button>
           </CardContent>

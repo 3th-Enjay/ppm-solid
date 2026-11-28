@@ -54,7 +54,7 @@ export default function AdminPaymentsPage() {
 
   const loadPayments = async () => {
     try {
-      const res = await fetch("/api/payments?includeDetails=true")
+      const res = await fetch("/api/payments?includeDetails=true", { credentials: "include" })
       const data = await res.json()
       const allPayments: EnrichedPayment[] = data.payments || []
       setPayments(allPayments)
@@ -192,6 +192,7 @@ export default function AdminPaymentsPage() {
     try {
       const res = await fetch(`/api/payments/${payment.id}`, {
         method: "PATCH",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "refunded", refundReason }),
       })
@@ -266,6 +267,7 @@ export default function AdminPaymentsPage() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label="Search payments by reference or customer"
                 placeholder="Search by reference or user..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

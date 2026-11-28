@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 820" width="640" height="820" fill="none" role="img" aria-label="SkillUp Digitech Academy Signature Motif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#231651" />
+      <stop offset="58%" stop-color="#150C33" />
+      <stop offset="100%" stop-color="#2B1760" />
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" stroke="#D6FFF6" stroke-opacity="0.07" stroke-width="1" />
+      <circle cx="0" cy="0" r="1.2" fill="#D6FFF6" fill-opacity="0.16" />
+    </pattern>
+  </defs>
+  <rect width="640" height="820" fill="url(#bg)" />
+  <rect width="640" height="820" fill="url(#grid)" />
+  <ellipse cx="340" cy="400" rx="290" ry="155" transform="rotate(-24 340 400)" stroke="#B9A6E8" stroke-opacity="0.2" stroke-width="1.4" />
+  <ellipse cx="340" cy="400" rx="215" ry="108" transform="rotate(-24 340 400)" stroke="#D6FFF6" stroke-opacity="0.16" stroke-dasharray="5 9" stroke-width="1.2" />
+  <rect x="128" y="534" width="232" height="58" rx="29" fill="#613399" fill-opacity="0.24" stroke="#9D83DB" stroke-opacity="0.22" stroke-width="1.5" />
+  <path d="M324 534L394 464C412 446 399 414 373 414H238C212 414 199 382 217 364L287 294" stroke="#9D83DB" stroke-opacity="0.18" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="236" y="256" width="192" height="58" rx="29" fill="#D6FFF6" fill-opacity="0.12" stroke="#D6FFF6" stroke-opacity="0.22" stroke-width="1.5" />
+  <circle cx="468" cy="285" r="32" fill="#D6FFF6" fill-opacity="0.16" stroke="#D6FFF6" stroke-opacity="0.45" stroke-width="1.5" />
+  <path d="M44 748H164L228 684H332L404 612H500L564 548" stroke="#D6FFF6" stroke-opacity="0.7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="564" cy="548" r="14" fill="#D6FFF6" fill-opacity="0.16" />
+  <circle cx="564" cy="548" r="5" fill="#D6FFF6" />
+  <path d="M28 66V28H66M574 28H612V66M28 754V792H66M574 792H612V754" stroke="#D6FFF6" stroke-opacity="0.45" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

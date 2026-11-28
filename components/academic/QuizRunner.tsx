@@ -58,13 +58,17 @@ export function QuizRunner({
     setLoading(true)
     setError(null)
     try {
-      const headers: Record<string, string> = {
-        Authorization: `Bearer ${token || ""}`,
-      }
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
 
       const [quizRes, attemptsRes] = await Promise.all([
-        fetch(`/api/courses/${courseId}/quizzes/${quizId}/attempt?mode=questions`, { headers }),
-        fetch(`/api/courses/${courseId}/quizzes/${quizId}/attempt`, { headers }),
+        fetch(`/api/courses/${courseId}/quizzes/${quizId}/attempt?mode=questions`, {
+          credentials: "include",
+          headers,
+        }),
+        fetch(`/api/courses/${courseId}/quizzes/${quizId}/attempt`, {
+          credentials: "include",
+          headers,
+        }),
       ])
 
       if (!quizRes.ok) {
@@ -108,9 +112,10 @@ export function QuizRunner({
     try {
       const res = await fetch(`/api/courses/${courseId}/quizzes/${quizId}/attempt`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ lessonId }),
       })
@@ -153,9 +158,10 @@ export function QuizRunner({
         `/api/courses/${courseId}/quizzes/${quizId}/attempt/${activeAttempt.id}`,
         {
           method: "POST",
+          credentials: "include",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token || ""}`,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({ answers: answersPayload }),
         },

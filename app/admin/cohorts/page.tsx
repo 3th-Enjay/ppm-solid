@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { MotifLoadingState } from "@/components/brand/motifs"
 import { useToast } from "@/hooks/use-toast"
 import { useAuthStore } from "@/lib/store"
 import type { Cohort, ClassSession } from "@/lib/types"
@@ -56,9 +57,7 @@ export default function AdminCohortsPage() {
   }
 
   useEffect(() => {
-    if (token) {
-      void loadCohorts()
-    }
+    void loadCohorts()
   }, [token])
 
   const handleCreateSession = async () => {
@@ -115,11 +114,8 @@ export default function AdminCohortsPage() {
 
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-3">
-          <div className="w-8 h-8 border-4 border-[#231651] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm text-muted-foreground">Loading academic cohorts and schedules...</p>
-        </div>
+      <div className="flex min-h-[400px] items-center justify-center p-8">
+        <MotifLoadingState label="Loading academic cohorts and schedules..." />
       </div>
     )
   }

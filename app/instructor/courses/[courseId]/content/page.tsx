@@ -60,9 +60,8 @@ export default function InstructorCourseContentPage() {
     const load = async () => {
       try {
         const res = await fetch(`/api/courses/${courseId}`, {
-          headers: {
-            Authorization: `Bearer ${token || ""}`,
-          },
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         })
         if (!res.ok) {
           router.push("/instructor/courses")
@@ -287,9 +286,10 @@ export default function InstructorCourseContentPage() {
 
       const res = await fetch(`/api/courses/${course.id}`, {
         method: "PUT",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           price: {

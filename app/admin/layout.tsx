@@ -3,12 +3,23 @@
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { BarChart3, BookOpen, Building2, Calendar, CreditCard, MapPinned, Megaphone, Settings, Tags, Users } from "lucide-react"
+import {
+  BarChart3,
+  BookOpen,
+  Building2,
+  Calendar,
+  CreditCard,
+  ReceiptText,
+  Settings,
+  Tags,
+  Users,
+} from "lucide-react"
 import { useAuthStore } from "@/lib/store"
 import { getRoleHomePath } from "@/lib/role-routing"
 import { clientLogout, makeLogoutGuard } from "@/lib/client-logout"
 import { RoleDashboardShell } from "@/components/skillup/role-dashboard-shell"
 import type { DashboardNavItem } from "@/components/skillup/dashboard-nav"
+import { MotifLoadingState } from "@/components/brand/motifs"
 
 const adminNavItems: DashboardNavItem[] = [
   { name: "Dashboard", href: "/admin", icon: BarChart3 },
@@ -20,19 +31,39 @@ const adminNavItems: DashboardNavItem[] = [
   { name: "Users", href: "/admin/users", icon: Users },
   { name: "Students", href: "/admin/students", icon: Users },
   { name: "Payments", href: "/admin/payments", icon: CreditCard },
-  { name: "Campaign", href: "/admin/campaign", icon: Megaphone },
-  { name: "Onsite Training", href: "/admin/onsite-training", icon: MapPinned },
+  { name: "Installments", href: "/admin/payments/installments", icon: ReceiptText },
   { name: "Settings", href: "/admin/settings", icon: Settings },
 ]
+
+function resolveAdminHeaderTitle(pathname: string): string {
+  if (pathname.startsWith("/admin/analytics")) return "Platform Analytics"
+  if (pathname.startsWith("/admin/campuses")) return "Campuses & Labs"
+  if (pathname.startsWith("/admin/cohorts")) return "Cohorts & Timetables"
+  if (pathname.startsWith("/admin/courses")) return "Course Review & Catalog"
+  if (pathname.startsWith("/admin/categories")) return "Category Architecture"
+  if (pathname.startsWith("/admin/users")) return "User Directory"
+  if (pathname.startsWith("/admin/students")) return "Student Directory"
+  if (pathname.startsWith("/admin/payments/installments")) return "Tuition Installments"
+  if (pathname.startsWith("/admin/payments/verify")) return "Payment Verification"
+  if (pathname.startsWith("/admin/payments")) return "Payment Oversight"
+  if (pathname.startsWith("/admin/settings")) return "Academy Settings"
+  return "Admin Dashboard"
+}
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
   const { user, token, setAuth, clearAuth, hydrated } = useAuthStore()
   const logoutGuard = useMemo(() => makeLogoutGuard(), [])
+  const [mounted, setMounted] = useState(false)
   const [accessVerified, setAccessVerified] = useState(false)
 
   useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  useEffect(() => {
+    if (!mounted) return
     if (logoutGuard.isLoggingOut()) return
     if (!hydrated) return
 
@@ -83,10 +114,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           return
         }
 
-        if (resolvedToken !== token || currentUser.id !== user?.id || currentUser.role !== user?.role) {
-          setAuth(currentUser, resolvedToken)
-        }
-
         if (currentUser.role !== "admin") {
           if (!cancelled) {
             setAccessVerified(false)
@@ -97,6 +124,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         if (!cancelled) {
           setAccessVerified(true)
+        }
+
+        if (resolvedToken !== token || currentUser.id !== user?.id || currentUser.role !== user?.role) {
+          setAuth(currentUser, resolvedToken)
         }
       } catch {
         if (!cancelled && !(user?.role === "admin" && token)) {
@@ -111,9 +142,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return () => {
       cancelled = true
     }
-  }, [hydrated, token, user?.id, user?.role, pathname, setAuth, clearAuth, router, logoutGuard])
+  }, [mounted, hydrated, token, user?.id, user?.role, pathname, setAuth, clearAuth, router, logoutGuard])
 
-  if (!hydrated || !user || user.role !== "admin" || !accessVerified) return null
+  if (!mounted || !hydrated || !user || user.role !== "admin" || !accessVerified) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFB] p-6">
+        {mounted ? (
+          <MotifLoadingState label="Verifying administrator session..." />
+        ) : (
+          <p className="text-sm font-medium text-muted-foreground">Verifying administrator session...</p>
+        )}
+      </div>
+    )
+  }
 
   const handleLogout = async () => {
     logoutGuard.start()
@@ -130,6 +171,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       navItems={adminNavItems}
       onLogout={handleLogout}
       homeHref="/admin"
+      settingsHref="/admin/settings"
+      headerTitle={resolveAdminHeaderTitle(pathname || "/admin")}
     >
       {children}
     </RoleDashboardShell>

@@ -1,38 +1,39 @@
 import type { TrainingLocation } from "@/lib/types"
 
 export const ONSITE_TRAINING = {
-  formTitle: "Become a World-Class Certified Caregiver in 21 Days",
+  formTitle: "SkillUp Career Readiness — Enugu Main Learning Centre",
   formDescription:
-    "Join SkillUp.",
+    "Hybrid practical technology training at 14 Garden Avenue, GRA, Enugu with 100% dual-source power, enterprise fibre, and mandatory BYOL.",
   locations: {
     enugu: {
-      label: "Enugu",
-      startsOn: "March 9, 2026",
+      label: "Enugu Main Learning Centre (14 Garden Ave, GRA)",
+      startsOn: "Next Scheduled Cohort",
     },
     abuja: {
-      label: "Abuja",
-      startsOn: "March 23, 2026",
+      label: "Online Remote Cohort",
+      startsOn: "Rolling Cohort Schedule",
     },
   },
-  durationDays: 21,
-  hours: 150,
+  durationDays: 90,
+  hours: 180,
   registrationFeeNgn: 150000,
   paymentLink:
     process.env.NEXT_PUBLIC_ONSITE_TRAINING_PAYMENT_URL ||
-    "/contact?subject=Onsite%20Training%20Payment%20Link",
-  paymentProviderHint: "Paystack or Flutterwave",
+    "/contact?subject=Enugu%20Cohort%20Admissions",
+  paymentProviderHint: "Paystack (Full or Installment Plans)",
   supportPhone: "09030910091",
 } as const
 
 export const ONLINE_TRAINING = {
-  formTitle: "Online Student Registration",
-  formDescription: "Register for online training. Courses are paid individually.",
+  formTitle: "SkillUp Skill Acquisition — Online Registration",
+  formDescription:
+    "Self-paced modular digital technology courses with 2 free foundation courses (Basic AI 101 & Basic Digital Literacy).",
 } as const
 
 export function getTrainingLocationLabel(location: TrainingLocation): string {
-  return ONSITE_TRAINING.locations[location].label
+  return ONSITE_TRAINING.locations[location]?.label || ONSITE_TRAINING.locations.enugu.label
 }
 
 export function getTrainingLocationStartDate(location: TrainingLocation): string {
-  return ONSITE_TRAINING.locations[location].startsOn
+  return ONSITE_TRAINING.locations[location]?.startsOn || ONSITE_TRAINING.locations.enugu.startsOn
 }

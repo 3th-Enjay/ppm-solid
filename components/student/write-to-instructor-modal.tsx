@@ -69,9 +69,10 @@ export function WriteToInstructorModal({
     try {
       const res = await fetch("/api/student/messages", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           courseId: defaultCourseId,

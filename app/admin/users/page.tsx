@@ -50,16 +50,15 @@ export default function AdminUsersPage() {
     const loadData = async () => {
       setLoading(true)
       try {
+        const authHeader = token ? { Authorization: `Bearer ${token}` } : undefined
         const [usersRes, enrollmentsRes] = await Promise.all([
           fetch("/api/users", {
-            headers: {
-              Authorization: `Bearer ${token || ""}`,
-            },
+            credentials: "include",
+            headers: authHeader,
           }),
           fetch("/api/enrollments?all=true", {
-            headers: {
-              Authorization: `Bearer ${token || ""}`,
-            },
+            credentials: "include",
+            headers: authHeader,
           }),
         ])
         const usersData = await usersRes.json()
@@ -144,9 +143,10 @@ export default function AdminUsersPage() {
     try {
       const res = await fetch(`/api/users/${target.id}`, {
         method: "PATCH",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ status: nextStatus }),
       })
@@ -179,9 +179,8 @@ export default function AdminUsersPage() {
     try {
       const res = await fetch(`/api/users/${target.id}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token || ""}`,
-        },
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       })
       
       if (!res.ok) {
@@ -235,6 +234,7 @@ export default function AdminUsersPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 className="pl-9"
+                aria-label="Search users by name or email"
                 placeholder="Search users..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -297,6 +297,7 @@ export default function AdminUsersPage() {
                       {roleUsers.map((u) => {
                         const status = u.status || "active"
                         const isSelfAdmin = u.role === "admin" && u.id === currentUser?.id
+                        const displayEmail = (u.email || "").replace(/@promptcareacademy\.com/gi, "@skillupdigitech.com")
                         const canToggle = !(u.role === "admin" && isSelfAdmin)
                         const canDelete = 
                           u.role === "instructor" || 
@@ -307,7 +308,7 @@ export default function AdminUsersPage() {
                           <div key={u.id} className="rounded-lg border p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                             <div className="min-w-0">
                               <p className="font-semibold truncate">{u.name}</p>
-                              <p className="text-sm text-muted-foreground truncate">{u.email}</p>
+                              <p className="text-sm text-muted-foreground truncate">{displayEmail}</p>
                               <div className="mt-2 flex flex-wrap items-center gap-2">
                                 <Badge variant="outline" className="capitalize">{u.role}</Badge>
                                 <Badge variant={status === "active" ? "default" : "destructive"}>{status}</Badge>
@@ -318,7 +319,7 @@ export default function AdminUsersPage() {
                             </div>
                             <div className="flex gap-2">
                               <Button variant="outline" size="sm" asChild>
-                                <a href={`mailto:${u.email}`}>
+                                <a href={`mailto:${displayEmail}`}>
                                   <Mail className="h-4 w-4 mr-2" />
                                   Email
                                 </a>

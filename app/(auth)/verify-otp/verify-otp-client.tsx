@@ -1,11 +1,12 @@
 "use client"
 
 import type React from "react"
-
 import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { AlertCircle, CheckCircle2, Clock3, Loader2, MailCheck, ShieldCheck } from "lucide-react"
+import { AlertCircle, ArrowRight, Clock3, Loader2, MailCheck, ShieldCheck } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -14,7 +15,6 @@ import { useToast } from "@/hooks/use-toast"
 import { trackOnboardingEvent } from "@/lib/onboarding-analytics"
 import {
   buildVerifyOtpRoute,
-  getOnboardingFeatureFlags,
   getOtpChangeEmailRoute,
   getOtpExpiryMinutes,
   getOtpResendCooldownSeconds,
@@ -22,19 +22,18 @@ import {
   maskEmailAddress,
 } from "@/lib/onboarding-flow"
 import { useAuthStore } from "@/lib/store"
-import { getAcademyName } from "@/lib/brand-config"
 
 export default function VerifyOtpClient() {
-  const academyName = getAcademyName()
   const router = useRouter()
   const searchParams = useSearchParams()
-  const flags = getOnboardingFeatureFlags()
   const role = searchParams.get("role") || "student"
   const mode = searchParams.get("mode")
   const source = searchParams.get("source")
   const redirectParam = searchParams.get("redirect")
   const initialCooldown = Number(searchParams.get("cooldown") || 0)
+
   const [email, setEmail] = useState(searchParams.get("email") || "")
+  const [manualEmailInput, setManualEmailInput] = useState("")
   const [otp, setOtp] = useState("")
   const [loading, setLoading] = useState(false)
   const [resending, setResending] = useState(false)
@@ -53,16 +52,10 @@ export default function VerifyOtpClient() {
   }, [email, mode, role, source])
 
   useEffect(() => {
-    if (email) return
-    if (typeof window === "undefined") return
-
+    if (email || typeof window === "undefined") return
     const storedEmail = sessionStorage.getItem("pending-otp-email") || ""
-    if (!storedEmail) {
-      return
-    }
-
+    if (!storedEmail) return
     setEmail(storedEmail)
-
     if (!searchParams.get("email")) {
       router.replace(
         buildVerifyOtpRoute({
@@ -78,74 +71,65 @@ export default function VerifyOtpClient() {
   }, [cooldown, email, mode, redirectParam, role, router, searchParams, source])
 
   useEffect(() => {
-    if (cooldown <= 0) {
-      return
-    }
-
+    if (cooldown <= 0) return
     const timer = window.setTimeout(() => {
-      setCooldown((previous) => Math.max(previous - 1, 0))
+      setCooldown((prev) => Math.max(prev - 1, 0))
     }, 1000)
-
     return () => window.clearTimeout(timer)
   }, [cooldown])
 
   const content = useMemo(() => {
     if (role === "instructor") {
       return {
-        badge: "Instructor verification",
-        title: "Verify your instructor account",
-        intro:
-          source === "login"
-            ? "Your instructor account exists, but email verification is still required before you can continue."
-            : "We have sent a 6-digit code to your email to finish creating your instructor account.",
-        nextTitle: "What happens after verification",
-        nextBody: "Your instructor workspace will unlock and you can continue building your teaching profile from there.",
+        badge: "Instructor Verification",
+        title: "Verify your faculty email",
+        intro: "Enter the 6-digit code we sent to activate your instructor account and open Faculty Onboarding.",
       }
     }
-
-    if (mode === "onsite") {
-      return {
-        badge: "Onsite registration verification",
-        title: "Verify your registration",
-        intro:
-          source === "login"
-            ? "Your student account is waiting for email verification before we can continue your onsite training flow."
-            : "We have sent a 6-digit code to your email to complete your registration and protect your onsite payment handoff.",
-        nextTitle: "What happens after verification",
-        nextBody:
-          "Your account becomes active. If your onsite payment is already confirmed, the rest of your access can sync immediately after login.",
-      }
-    }
-
     return {
-      badge: "Student verification",
-      title: "Verify your email",
-      intro:
-        source === "login"
-          ? "Your student account exists, but email verification is still required before you can continue."
-          : "We have sent a 6-digit code to your email to complete your registration.",
-      nextTitle: "What happens after verification",
-      nextBody: "Your account becomes active and you can continue into your learning dashboard.",
+      badge: "Email Verification",
+      title: "Check your inbox",
+      intro: "Enter the 6-digit verification code we sent to activate your SkillUp account.",
     }
-  }, [mode, role, source])
+  }, [role])
 
   const changeEmailRoute = getOtpChangeEmailRoute({ role, mode, source })
   const maskedEmail = email ? maskEmailAddress(email) : "your email"
-  const resendDisabled = resending || (flags.sharedOtpExperience && cooldown > 0)
+  const resendDisabled = resending || cooldown > 0
+
+  const handleSetManualEmail = (e: React.FormEvent) => {
+    e.preventDefault()
+    const normalized = manualEmailInput.trim().toLowerCase()
+    if (!normalized || !normalized.includes("@")) {
+      setError("Please enter a valid email address.")
+      return
+    }
+    setError("")
+    setEmail(normalized)
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("pending-otp-email", normalized)
+    }
+    router.replace(
+      buildVerifyOtpRoute({
+        email: normalized,
+        role,
+        mode,
+        source,
+        redirect: redirectParam,
+      }),
+    )
+  }
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
     setLoading(true)
-    trackOnboardingEvent("otp_verify_started", {
-      role,
-      mode: mode || "none",
-      source: source || "signup",
-    })
+    trackOnboardingEvent("otp_verify_started", { role, mode: mode || "none", source: source || "signup" })
 
     try {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, otp, role }),
       })
@@ -156,9 +140,9 @@ export default function VerifyOtpClient() {
         }
         if (res.status === 410) {
           setCooldown(0)
-          throw new Error(data.error || "This OTP has expired. Request a new code.")
+          throw new Error(data.error || "This code has expired. Request a new code below.")
         }
-        throw new Error(data.error || "Invalid OTP")
+        throw new Error(data.error || "Invalid verification code.")
       }
       setAuth(data.user, data.token)
       if (typeof window !== "undefined") {
@@ -171,19 +155,15 @@ export default function VerifyOtpClient() {
       })
       toast({
         title: "Email verified",
-        description: "Your account is now active.",
+        description: "Your SkillUp account is now active.",
       })
       const destination = data.nextRoute || getPostVerificationRoute(data.user?.role || role, redirectParam)
       router.replace(destination)
       router.refresh()
-    } catch (err: any) {
-      trackOnboardingEvent("otp_verify_failed", {
-        role,
-        mode: mode || "none",
-        source: source || "signup",
-      })
+    } catch (err: unknown) {
+      trackOnboardingEvent("otp_verify_failed", { role, mode: mode || "none", source: source || "signup" })
       setOtp("")
-      setError(err.message || "Verification failed")
+      setError(err instanceof Error ? err.message : "Verification failed")
     } finally {
       setLoading(false)
     }
@@ -202,34 +182,24 @@ export default function VerifyOtpClient() {
       })
       const data = await res.json()
       if (!res.ok) {
-        throw new Error(data.error || "Failed to resend OTP")
+        throw new Error(data.error || "Failed to resend verification code")
       }
 
       if (typeof data?.message === "string" && /already verified/i.test(data.message)) {
-        toast({
-          title: "Email already verified",
-          description: data.message,
-        })
+        toast({ title: "Already verified", description: data.message })
         router.push("/login")
         return
       }
 
       const nextCooldown = Number(data.otpResendCooldownSeconds) || getOtpResendCooldownSeconds()
       setCooldown(nextCooldown)
-      trackOnboardingEvent("otp_resend_requested", {
-        role,
-        mode: mode || "none",
-        source: source || "signup",
-      })
+      trackOnboardingEvent("otp_resend_requested", { role, mode: mode || "none", source: source || "signup" })
       toast({
-        title: data.message === "OTP resent" ? "OTP resent" : "Verification status checked",
-        description:
-          data.message === "OTP resent"
-            ? `Check ${data.maskedDestination || maskedEmail} for the new code.`
-            : data.message,
+        title: "Verification code resent",
+        description: `Check ${data.maskedDestination || maskedEmail} for your fresh 6-digit code.`,
       })
-    } catch (err: any) {
-      setError(err.message || "Failed to resend OTP")
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to resend verification code")
     } finally {
       setResending(false)
     }
@@ -238,230 +208,161 @@ export default function VerifyOtpClient() {
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault()
     const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6)
-    if (pasted) {
-      setOtp(pasted)
-    }
+    if (pasted) setOtp(pasted)
   }
 
   const handleChangeEmail = () => {
     if (typeof window !== "undefined") {
       sessionStorage.removeItem("pending-otp-email")
     }
-    trackOnboardingEvent("otp_change_email_clicked", {
-      role,
-      mode: mode || "none",
-      source: source || "signup",
-    })
     router.push(changeEmailRoute)
   }
 
+  // Graceful recovery when visited directly without ?email= (fixes legacy dead 0-input screen)
   if (!email) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center p-6">
-        <Card className="w-full max-w-lg">
-          <CardHeader>
-            <CardTitle>Verification email missing</CardTitle>
-            <CardDescription>We could not determine which email address should receive or verify the OTP.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                Return to the previous step, confirm the email address, and request a fresh verification code.
-              </AlertDescription>
-            </Alert>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Button onClick={handleChangeEmail}>Go back</Button>
-              <Button variant="outline" onClick={() => router.push("/login")}>
-                Open login
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
-
-  if (!flags.sharedOtpExperience) {
-    return (
-      <div className="flex min-h-[70vh] items-center justify-center p-6">
-        <Card className="w-full max-w-md">
-          <CardHeader className="space-y-1">
-            <CardTitle className="text-2xl font-bold">Verify your email</CardTitle>
-            <CardDescription>Enter the 6-digit code sent to {email}.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleVerify} className="space-y-4">
-              {error && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="otp">Verification Code</Label>
-                <Input
-                  id="otp"
-                  placeholder="••••••"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  onPaste={handlePaste}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  className="text-center font-mono text-2xl font-bold tracking-[0.4em] h-14 rounded-xl border-2 border-primary/20"
-                />
-              </div>
-
-              <Button type="submit" className="w-full" disabled={loading || otp.length !== 6}>
-                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Verify Email
-              </Button>
-            </form>
-
-            <div className="mt-4 flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Didn&apos;t receive a code?</span>
-              <Button variant="ghost" size="sm" onClick={handleResend} disabled={resending}>
-                {resending ? (
-                  <>
-                    <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                    Resending
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="mr-2 h-3 w-3" />
-                    Resend
-                  </>
-                )}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
-
-  return (
-    <div className="flex min-h-[70vh] items-center justify-center p-6">
-      <Card className="w-full max-w-xl border-primary/15 shadow-xl">
-        <CardHeader className="space-y-4 border-b bg-gradient-to-br from-primary/5 via-background to-accent/5">
-          <div className="space-y-2">
-            <p className="inline-flex rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-              {content.badge}
-            </p>
-            <CardTitle className="text-2xl md:text-3xl">{content.title}</CardTitle>
-            <CardDescription className="text-sm md:text-base">
-              {content.intro} The code was sent to <span className="font-medium text-foreground">{maskedEmail}</span>.
-            </CardDescription>
-          </div>
-
-          <div className="rounded-2xl border bg-background/80 p-4 text-sm text-muted-foreground">
-            <div className="flex items-start gap-3">
-              <MailCheck className="mt-0.5 h-4 w-4 text-primary" />
-              <div>
-                <p className="font-medium text-foreground">After verification, your account will be activated.</p>
-                <p className="mt-1">Codes expire after about {getOtpExpiryMinutes()} minutes. If the code fails or expires, request a fresh one here.</p>
-              </div>
-            </div>
-          </div>
+      <Card className="gap-0 overflow-hidden rounded-3xl border-border bg-card py-0 shadow-[var(--shadow-lifted)]">
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#231651] via-[#613399] to-[#D6FFF6]" />
+        <CardHeader className="space-y-2 border-b border-border/70 bg-[#F8FAFB] px-6 py-6 sm:px-8">
+          <Badge variant="lavender">Email Verification</Badge>
+          <CardTitle as="h1" className="font-display text-2xl font-extrabold text-[#231651]">
+            Confirm your email address
+          </CardTitle>
+          <CardDescription className="text-sm text-muted-foreground">
+            Enter the email address you signed up with so you can enter or resend your 6-digit verification code.
+          </CardDescription>
         </CardHeader>
-
-        <CardContent className="space-y-6 p-6 md:p-8">
+        <CardContent className="space-y-4 p-6 sm:p-8">
           {error ? (
-            <Alert variant="destructive">
+            <Alert variant="destructive" className="rounded-2xl">
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
 
-          <form onSubmit={handleVerify} className="space-y-4">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="otp" className="text-sm font-semibold text-foreground">
-                  6-Digit Verification Code
-                </Label>
-                <span className="text-xs text-muted-foreground">Numbers only</span>
-              </div>
+          <form onSubmit={handleSetManualEmail} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="otp-recovery-email">Email Address</Label>
               <Input
-                id="otp"
+                id="otp-recovery-email"
+                type="email"
                 autoFocus
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                placeholder="••••••"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                onPaste={handlePaste}
-                maxLength={6}
-                className="text-center font-mono text-2xl sm:text-3xl font-bold tracking-[0.4em] sm:tracking-[0.5em] h-14 sm:h-16 rounded-2xl border-2 border-primary/20 focus-visible:border-primary focus-visible:ring-primary/20 bg-background"
+                placeholder="you@example.com"
+                value={manualEmailInput}
+                onChange={(e) => setManualEmailInput(e.target.value)}
+                required
               />
             </div>
-
-            <Button type="submit" variant="cta" className="w-full" disabled={loading || otp.length !== 6}>
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Verifying...
-                </>
-              ) : (
-                "Verify and continue"
-              )}
+            <Button type="submit" variant="cta" size="lg" className="w-full">
+              Continue to Code Entry
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </form>
 
-          <div className="flex flex-col gap-3 rounded-2xl border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3 text-sm text-muted-foreground">
-              <Clock3 className="mt-0.5 h-4 w-4 text-primary" />
-              <div>
-                <p className="font-medium text-foreground">Need another code?</p>
-                <p>
-                  {cooldown > 0
-                    ? `You can resend in ${cooldown}s.`
-                    : "You can request a new OTP now if the current one has expired or was not delivered."}
-                </p>
-              </div>
-            </div>
-            <Button type="button" variant="outline" onClick={handleResend} disabled={resendDisabled}>
-              {resending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Resending
-                </>
-              ) : (
-                "Resend code"
-              )}
-            </Button>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card className="border-primary/10">
-              <CardHeader>
-                <CardTitle className="text-base">{content.nextTitle}</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">{content.nextBody}</CardContent>
-            </Card>
-
-            <Card className="border-primary/10">
-              <CardHeader>
-                <CardTitle className="text-base">Wrong email?</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <p>Use the same signup or login entry point to change the email and request a new verification code safely.</p>
-                <Button type="button" variant="ghost" className="px-0 text-primary hover:text-primary" onClick={handleChangeEmail}>
-                  Change email
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="rounded-2xl border bg-primary/5 p-4 text-sm text-muted-foreground">
-            <p className="inline-flex items-center gap-2 font-medium text-foreground">
-              <ShieldCheck className="h-4 w-4 text-primary" /> OTP-first registration protection
-            </p>
-            <p className="mt-2">{academyName} only creates your account after OTP verification succeeds. If verification fails, you can safely restart with the same email and details.</p>
+          <div className="flex items-center justify-between border-t border-border/70 pt-4 text-xs text-muted-foreground">
+            <Link href="/register" className="font-semibold text-[#613399] hover:underline">
+              Create a new account
+            </Link>
+            <Link href="/login" className="font-bold text-[#231651] hover:underline">
+              Back to Sign In
+            </Link>
           </div>
         </CardContent>
       </Card>
-    </div>
+    )
+  }
+
+  return (
+    <Card className="gap-0 overflow-hidden rounded-3xl border-border bg-card py-0 shadow-[var(--shadow-lifted)]">
+      <div className="h-1.5 w-full bg-gradient-to-r from-[#231651] via-[#613399] to-[#D6FFF6]" />
+
+      <CardHeader className="space-y-3 border-b border-border/70 bg-[#F8FAFB] px-6 py-6 sm:px-8">
+        <div className="flex items-center justify-between gap-2">
+          <Badge variant="mint">{content.badge}</Badge>
+          <span className="font-mono text-[11px] text-muted-foreground">Expires in ~{getOtpExpiryMinutes()}m</span>
+        </div>
+        <div className="space-y-1">
+          <CardTitle as="h1" className="font-display text-2xl font-extrabold text-[#231651]">{content.title}</CardTitle>
+          <CardDescription className="text-sm text-muted-foreground">
+            {content.intro} Sent to <span className="font-semibold text-[#231651]">{maskedEmail}</span>.
+          </CardDescription>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-5 p-6 sm:p-8">
+        {error ? (
+          <Alert variant="destructive" className="rounded-2xl">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <form onSubmit={handleVerify} className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="otp" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                6-Digit Verification Code
+              </Label>
+              <span className="font-mono text-[11px] text-[#613399]">Paste supported</span>
+            </div>
+            <Input
+              id="otp"
+              autoFocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="000000"
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onPaste={handlePaste}
+              maxLength={6}
+              className="h-16 rounded-2xl border-2 border-[#E8E3F5] bg-[#F8FAFB] text-center font-mono text-3xl font-bold tracking-[0.5em] text-[#231651] focus-visible:border-[#613399]"
+            />
+          </div>
+
+          <Button type="submit" variant="cta" size="lg" className="w-full" disabled={loading || otp.length !== 6}>
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Verifying code...
+              </>
+            ) : (
+              <>
+                Verify &amp; Continue
+                <ArrowRight className="h-4 w-4" />
+              </>
+            )}
+          </Button>
+        </form>
+
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-[#F8FAFB] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
+            <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-[#613399]" />
+            <div>
+              <p className="font-bold text-[#231651]">Didn&apos;t receive the code?</p>
+              <p>{cooldown > 0 ? `Resend available in ${cooldown}s.` : "Check spam or request a fresh code."}</p>
+            </div>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={handleResend} disabled={resendDisabled}>
+            {resending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {resending ? "Sending..." : "Resend Code"}
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-4 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#0A5C4A]">
+            <MailCheck className="h-3.5 w-3.5" />
+            <ShieldCheck className="h-3.5 w-3.5" />
+            OTP-verified activation
+          </span>
+          <button
+            type="button"
+            onClick={handleChangeEmail}
+            className="font-semibold text-[#613399] hover:underline cursor-pointer"
+          >
+            Use a different email
+          </button>
+        </div>
+      </CardContent>
+    </Card>
   )
 }

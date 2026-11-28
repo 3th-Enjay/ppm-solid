@@ -6,8 +6,10 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { Textarea } from "@/components/ui/textarea"
+import { MotifLoadingState } from "@/components/brand/motifs"
 import {
   ChevronLeft,
   ChevronRight,
@@ -66,6 +68,10 @@ export default function LearnPage() {
   const [noteSaving, setNoteSaving] = useState(false)
   const [noteError, setNoteError] = useState<string | null>(null)
 
+  const authHeaders = useMemo(() => {
+    return token ? { Authorization: `Bearer ${token}` } : undefined
+  }, [token])
+
   useEffect(() => {
     if (!user) {
       router.push("/login")
@@ -76,10 +82,12 @@ export default function LearnPage() {
       try {
         const [courseRes, enrollmentsRes] = await Promise.all([
           fetch(`/api/courses/${courseId}`, {
-            headers: { Authorization: `Bearer ${token || ""}` },
+            credentials: "include",
+            headers: authHeaders,
           }),
           fetch(`/api/enrollments?userId=${user.id}`, {
-            headers: { Authorization: `Bearer ${token || ""}` },
+            credentials: "include",
+            headers: authHeaders,
           }),
         ])
 
@@ -120,13 +128,14 @@ export default function LearnPage() {
 
   // Load course-specific notes
   useEffect(() => {
-    if (!user || !token || !courseId) return
+    if (!user || !courseId) return
 
     const loadNotes = async () => {
       setNotesLoading(true)
       try {
         const res = await fetch(`/api/notes?userId=${user.id}`, {
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: "include",
+          headers: authHeaders,
         })
         if (!res.ok) return
         const data = await res.json()
@@ -144,19 +153,20 @@ export default function LearnPage() {
     }
 
     void loadNotes()
-  }, [user, token, courseId])
+  }, [user, authHeaders, courseId])
 
   const handleSaveNote = async () => {
-    if (!noteContent.trim() || !user || !token) return
+    if (!noteContent.trim() || !user) return
     setNoteSaving(true)
     setNoteError(null)
 
     try {
       const res = await fetch("/api/notes", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(authHeaders || {}),
         },
         body: JSON.stringify({
           content: noteContent.trim(),
@@ -180,11 +190,12 @@ export default function LearnPage() {
   }
 
   const handleDeleteNote = async (noteId: string) => {
-    if (!user || !token) return
+    if (!user) return
     try {
       const res = await fetch(`/api/notes?id=${encodeURIComponent(noteId)}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
+        headers: authHeaders,
       })
       if (!res.ok) return
       setNotes((prev) => prev.filter((n) => n.id !== noteId))
@@ -206,9 +217,10 @@ export default function LearnPage() {
 
     fetch(`/api/enrollments/${enrollment.id}/progress`, {
       method: "PATCH",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${token || ""}`,
+        ...(authHeaders || {}),
       },
       body: JSON.stringify({ completedLessons: updatedLessons, progress }),
     }).catch((error) => console.error("Failed to update progress:", error))
@@ -259,11 +271,8 @@ export default function LearnPage() {
 
   if (!course || !enrollment || !currentLesson) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          <span>Preparing technical learning environment...</span>
-        </div>
+      <div className="flex min-h-[70vh] items-center justify-center bg-[#F8FAFB] p-6">
+        <MotifLoadingState label="Preparing your technical learning environment..." />
       </div>
     )
   }
@@ -462,11 +471,11 @@ export default function LearnPage() {
                   </div>
 
                   <div>
-                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground text-balance">
+                    <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#231651] text-balance sm:text-3xl">
                       {currentLesson.title}
                     </h1>
                     {currentModule ? (
-                      <p className="mt-1 text-xs text-muted-foreground font-mono">
+                      <p className="mt-1 font-mono text-xs text-muted-foreground">
                         Module: {currentModule.title}
                       </p>
                     ) : null}
@@ -623,12 +632,18 @@ export default function LearnPage() {
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="space-y-3 pt-4">
-                        <Textarea
-                          placeholder="Record key technical takeaways, code snippets, or architecture reminders..."
-                          rows={4}
-                          value={noteContent}
-                          onChange={(e) => setNoteContent(e.target.value)}
-                        />
+                        <div className="space-y-1.5">
+                          <Label htmlFor="course-note-input" className="text-xs font-semibold text-[#231651]">
+                            Course Study Note
+                          </Label>
+                          <Textarea
+                            id="course-note-input"
+                            placeholder="Record key technical takeaways, code snippets, or architecture reminders..."
+                            rows={4}
+                            value={noteContent}
+                            onChange={(e) => setNoteContent(e.target.value)}
+                          />
+                        </div>
                         {noteError && (
                           <div className="flex items-center gap-2 text-destructive text-xs bg-destructive/10 p-2.5 rounded-md">
                             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -803,23 +818,23 @@ export default function LearnPage() {
                                 setCurrentLesson(lesson as Lesson)
                                 setViewMode("lesson")
                               }}
-                              className={`w-full rounded-lg px-3 py-2 text-left text-xs transition-colors flex items-center gap-2.5 ${
+                              className={`w-full rounded-xl px-3 py-2.5 text-left text-xs transition-colors flex items-center gap-2.5 ${
                                 isCurrent
-                                  ? "bg-primary text-primary-foreground font-medium shadow-sm"
-                                  : "hover:bg-muted/50 text-foreground"
+                                  ? "bg-[#231651] text-white font-semibold shadow-sm"
+                                  : "hover:bg-[#E8E3F5]/60 text-foreground"
                               }`}
                             >
                               {isCompleted ? (
                                 <CheckCircle2
                                   className={`h-3.5 w-3.5 shrink-0 ${
-                                    isCurrent ? "text-primary-foreground" : "text-emerald-500"
+                                    isCurrent ? "text-[#D6FFF6]" : "text-[#0A5C4A]"
                                   }`}
                                 />
                               ) : (
                                 <div
                                   className={`h-3.5 w-3.5 rounded-full border shrink-0 ${
                                     isCurrent
-                                      ? "border-primary-foreground/70"
+                                      ? "border-[#D6FFF6]/80"
                                       : "border-muted-foreground/40"
                                   }`}
                                 />
@@ -828,7 +843,7 @@ export default function LearnPage() {
                               <span
                                 className={`text-[10px] shrink-0 font-mono ${
                                   isCurrent
-                                    ? "text-primary-foreground/80"
+                                    ? "text-[#D6FFF6]/90"
                                     : "text-muted-foreground"
                                 }`}
                               >

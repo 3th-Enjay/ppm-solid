@@ -45,10 +45,10 @@ export function AssignmentSubmissionPanel({
     setLoading(true)
     setError(null)
     try {
+      const authHeader: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
       const res = await fetch(`/api/courses/${courseId}/assignments/${assignmentId}/submissions`, {
-        headers: {
-          Authorization: `Bearer ${token || ""}`,
-        },
+        credentials: "include",
+        headers: authHeader,
       })
 
       if (!res.ok) {
@@ -65,7 +65,8 @@ export function AssignmentSubmissionPanel({
         const gradeRes = await fetch(
           `/api/courses/${courseId}/submissions/${latest.id}/grade?type=assignment`,
           {
-            headers: { Authorization: `Bearer ${token || ""}` },
+            credentials: "include",
+            headers: authHeader,
           },
         )
         if (gradeRes.ok) {
@@ -106,9 +107,10 @@ export function AssignmentSubmissionPanel({
     try {
       const res = await fetch(`/api/courses/${courseId}/assignments/${assignmentId}/submissions`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           content: content.trim(),

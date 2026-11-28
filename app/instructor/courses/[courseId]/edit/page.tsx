@@ -74,9 +74,10 @@ export default function InstructorCourseEditPage() {
       try {
         const [courseRes, categoriesRes] = await Promise.all([
           fetch(`/api/courses/${courseId}`, {
-            headers: { Authorization: `Bearer ${token || ""}` },
+            credentials: "include",
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           }),
-          fetch("/api/categories"),
+          fetch("/api/categories", { credentials: "include" }),
         ])
         if (!courseRes.ok) {
           router.push("/instructor/courses")
@@ -130,9 +131,10 @@ export default function InstructorCourseEditPage() {
 
       const res = await fetch(`/api/courses/${course.id}`, {
         method: "PUT",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           title: title.trim(),
@@ -146,7 +148,7 @@ export default function InstructorCourseEditPage() {
             GBP: Number(priceGBP) || 0,
           },
           overview: overviewItems.length ? overviewItems : undefined,
-          thumbnail: thumbnail.trim() || "/placeholder.jpg",
+          thumbnail: thumbnail.trim() || "/images/courses/frontend-dev.png",
           totalDuration: Number(duration) || 0,
           published: publishNow,
         }),
@@ -171,9 +173,8 @@ export default function InstructorCourseEditPage() {
     try {
       const res = await fetch(`/api/courses/${course.id}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token || ""}`,
-        },
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       })
       const data = await res.json()
       if (!res.ok) {
@@ -191,9 +192,10 @@ export default function InstructorCourseEditPage() {
     try {
       const res = await fetch("/api/categories", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ name }),
       })

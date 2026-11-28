@@ -24,8 +24,10 @@ export default function InstructorAnalyticsPage() {
       if (!user) return
       setLoading(true)
       try {
+        const authHeader = token ? { Authorization: `Bearer ${token}` } : undefined
         const coursesRes = await fetch(`/api/courses?instructorId=${encodeURIComponent(user.id)}&includeDrafts=true`, {
-          headers: { Authorization: `Bearer ${token || ""}` },
+          credentials: "include",
+          headers: authHeader,
         })
         const coursesData = await coursesRes.json()
         const instructorCourses = coursesData.courses || []
@@ -40,8 +42,8 @@ export default function InstructorAnalyticsPage() {
 
         const query = courseIds.join(",")
         const [enrollmentsRes, paymentsRes] = await Promise.all([
-          fetch(`/api/enrollments?courseIds=${query}`, { headers: { Authorization: `Bearer ${token || ""}` } }),
-          fetch(`/api/payments?courseIds=${query}`, { headers: { Authorization: `Bearer ${token || ""}` } }),
+          fetch(`/api/enrollments?courseIds=${query}`, { credentials: "include", headers: authHeader }),
+          fetch(`/api/payments?courseIds=${query}`, { credentials: "include", headers: authHeader }),
         ])
 
         const enrollmentsData = await enrollmentsRes.json()
@@ -91,10 +93,10 @@ export default function InstructorAnalyticsPage() {
     ].filter((x) => x.total > 0)
   }, [enrollments])
   const [enrollmentMeta, qualityMeta] = roleAnalyticsRegistry.instructor
-  const pieColors = ["#22c7a8", "#16a34a", "#ef4444"]
+  const pieColors = ["#0A5C4A", "#613399", "#231651"]
 
   return (
-    <div className="space-y-6 p-4 md:p-6 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6 lg:p-8">
       <div className="space-y-4">
         <Link href="/instructor">
           <Button variant="ghost" size="sm">
@@ -103,8 +105,12 @@ export default function InstructorAnalyticsPage() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-bold md:text-4xl">Instructor Analytics</h1>
-          <p className="mt-1 text-muted-foreground">Measure learner progress, course quality, and revenue outcomes.</p>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#231651] sm:text-3xl">
+            Instructor Analytics
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Measure learner progress, course quality, and verified enrollment outcomes.
+          </p>
         </div>
       </div>
 

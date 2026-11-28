@@ -64,7 +64,9 @@ export function TransactionDetailView({ paymentIdentifier, role, backHref, backL
     const loadDetails = async () => {
       setLoading(true)
       try {
-        const byIdRes = await fetch(`/api/payments?id=${encodeURIComponent(paymentIdentifier)}&includeDetails=true`)
+        const byIdRes = await fetch(`/api/payments?id=${encodeURIComponent(paymentIdentifier)}&includeDetails=true`, {
+          credentials: "include",
+        })
         const byIdData = await byIdRes.json()
         const byIdPayment = (byIdData.payments || [])[0] || null
         if (byIdPayment) {
@@ -74,6 +76,7 @@ export function TransactionDetailView({ paymentIdentifier, role, backHref, backL
 
         const byReferenceRes = await fetch(
           `/api/payments?reference=${encodeURIComponent(paymentIdentifier)}&includeDetails=true`,
+          { credentials: "include" },
         )
         const byReferenceData = await byReferenceRes.json()
         setPayment((byReferenceData.payments || [])[0] || null)

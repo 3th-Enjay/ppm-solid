@@ -1,35 +1,102 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useMemo } from "react"
-import { useRouter } from "next/navigation"
+import { useEffect, useMemo, useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { useAuthStore } from "@/lib/store"
 import { getRoleHomePath } from "@/lib/role-routing"
 import { clientLogout, makeLogoutGuard } from "@/lib/client-logout"
 import { RoleDashboardShell } from "@/components/skillup/role-dashboard-shell"
 import { studentNavItems } from "@/components/skillup/dashboard-nav"
+import { MotifLoadingState } from "@/components/brand/motifs"
 import { toDisplayName } from "@/lib/utils/name"
+
+function resolveStudentHeaderTitle(pathname: string): string {
+  if (pathname.startsWith("/dashboard/courses")) return "My Courses"
+  if (pathname.startsWith("/dashboard/onsite-training")) return "Campus & Schedule"
+  if (pathname.startsWith("/dashboard/certificates")) return "Verified Certificates"
+  if (pathname.startsWith("/dashboard/payments")) return "Payment History"
+  if (pathname.startsWith("/dashboard/profile")) return "Student Profile"
+  return "Student Dashboard"
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
-  const { user, clearAuth, hydrated } = useAuthStore()
+  const pathname = usePathname()
+  const { user, setAuth, clearAuth, hydrated } = useAuthStore()
   const logoutGuard = useMemo(() => makeLogoutGuard(), [])
+  const [mounted, setMounted] = useState(false)
+  const [checkingSession, setCheckingSession] = useState(false)
+  const [sessionChecked, setSessionChecked] = useState(false)
 
   useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  useEffect(() => {
+    if (!mounted) return
     if (logoutGuard.isLoggingOut()) return
     if (!hydrated) return
-    if (!user) {
-      router.push("/login?redirect=/dashboard")
-    } else if (user.role !== "student") {
-      router.replace(getRoleHomePath(user.role))
-    }
-  }, [user, hydrated, router, logoutGuard])
 
-  if (!hydrated || !user || user.role !== "student") {
-    return null
+    if (user) {
+      setCheckingSession(false)
+      setSessionChecked(true)
+      if (user.role !== "student") {
+        router.replace(getRoleHomePath(user.role))
+      }
+      return
+    }
+
+    if (sessionChecked) {
+      router.push(`/login?redirect=${encodeURIComponent(pathname || "/dashboard")}`)
+      return
+    }
+
+    let cancelled = false
+    setCheckingSession(true)
+
+    fetch("/api/auth/me", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return
+        setCheckingSession(false)
+        setSessionChecked(true)
+        if (data?.user) {
+          setAuth(data.user, data.token || "")
+          if (data.user.role !== "student") {
+            router.replace(getRoleHomePath(data.user.role))
+          }
+        } else {
+          router.push(`/login?redirect=${encodeURIComponent(pathname || "/dashboard")}`)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCheckingSession(false)
+          setSessionChecked(true)
+          router.push(`/login?redirect=${encodeURIComponent(pathname || "/dashboard")}`)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [mounted, user, hydrated, sessionChecked, pathname, router, logoutGuard, setAuth])
+
+  if (!mounted || !hydrated || checkingSession || !user || user.role !== "student") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFB] p-6">
+        {mounted ? (
+          <MotifLoadingState label="Loading your student workspace..." />
+        ) : (
+          <p className="text-sm font-medium text-muted-foreground">Loading your student workspace...</p>
+        )}
+      </div>
+    )
   }
 
   const displayName = toDisplayName(user.name)
+  const headerTitle = resolveStudentHeaderTitle(pathname || "/dashboard")
 
   const handleLogout = async () => {
     logoutGuard.start()
@@ -46,8 +113,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       navItems={studentNavItems}
       onLogout={handleLogout}
       homeHref="/dashboard"
-      settingsHref="/dashboard/profile?tab=settings"
-      headerTitle="Student Dashboard"
+      settingsHref="/dashboard/profile?tab=security"
+      headerTitle={headerTitle}
     >
       {children}
     </RoleDashboardShell>

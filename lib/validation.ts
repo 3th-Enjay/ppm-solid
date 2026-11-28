@@ -20,7 +20,7 @@ const registerBaseSchema = z.object({
 
 export const studentRegisterSchema = registerBaseSchema
   .extend({
-    phoneNumber: z.string().min(7, "Phone number is required"),
+    phoneNumber: z.string().optional().default(""),
     whatsappNumber: z.string().optional().or(z.literal("")),
     programmeCode: z.enum(["CAREER_READINESS", "SKILL_ACQUISITION"]).optional().default("CAREER_READINESS"),
     pathwayCode: z.string().optional(),
@@ -67,9 +67,9 @@ export const instructorRegisterSchema = z
     password: z.string().min(6, "Password must be at least 6 characters"),
     confirmPassword: z.string(),
     phoneNumber: z.string().min(7, "Phone number is required"),
-    professionalHeadline: z.string().min(5, "Professional headline is required"),
-    specialties: z.string().min(2, "Provide at least one specialty"),
-    yearsOfExperience: z.coerce.number().min(0).max(60),
+    professionalHeadline: z.string().optional().default(""),
+    specialties: z.string().optional().default(""),
+    yearsOfExperience: z.coerce.number().min(0).max(60).optional().default(0),
     acceptTerms: z.boolean().refine((value) => value === true, {
       message: "Please accept the terms and privacy policy.",
     }),

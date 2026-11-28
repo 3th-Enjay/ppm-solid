@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { MotifLoadingState } from "@/components/brand/motifs"
 import { useToast } from "@/hooks/use-toast"
 import { useAuthStore } from "@/lib/store"
 import type { Campus, Classroom } from "@/lib/types"
@@ -53,9 +54,7 @@ export default function AdminCampusesPage() {
   }
 
   useEffect(() => {
-    if (token) {
-      void loadCampuses()
-    }
+    void loadCampuses()
   }, [token])
 
   const handleAddClassroom = async () => {
@@ -106,11 +105,8 @@ export default function AdminCampusesPage() {
 
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-3">
-          <div className="w-8 h-8 border-4 border-[#231651] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm text-muted-foreground">Loading campus and lab facilities...</p>
-        </div>
+      <div className="flex min-h-[400px] items-center justify-center p-8">
+        <MotifLoadingState label="Loading campus and lab facilities..." />
       </div>
     )
   }
@@ -145,7 +141,9 @@ export default function AdminCampusesPage() {
                   </div>
                   <CardDescription className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <MapPin className="w-3.5 h-3.5 text-rose-500" />
-                    {campus.address}, {campus.city}, {campus.state}
+                    {campus.address.toLowerCase().includes(campus.city.toLowerCase())
+                      ? `${campus.address}, ${campus.state}`
+                      : `${campus.address}, ${campus.city}, ${campus.state}`}
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

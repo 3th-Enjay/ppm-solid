@@ -68,6 +68,7 @@ export default function AdminCoursesPage() {
     setLoading(true)
     try {
       const coursesRes = await fetch("/api/courses?includeDrafts=true", {
+        credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       })
       const data = await coursesRes.json()
@@ -86,9 +87,10 @@ export default function AdminCoursesPage() {
     try {
       const res = await fetch(`/api/courses/${courseId}`, {
         method: "PUT",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(payload),
       })
@@ -112,9 +114,8 @@ export default function AdminCoursesPage() {
     try {
       const res = await fetch(`/api/courses/${target.id}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token || ""}`,
-        },
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Failed to delete course")
@@ -135,9 +136,10 @@ export default function AdminCoursesPage() {
     try {
       const res = await fetch(`/api/courses/${courseId}/lessons/${lessonId}/approve`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       })
       if (!res.ok) throw new Error("Failed to approve lesson")
@@ -156,9 +158,10 @@ export default function AdminCoursesPage() {
     try {
       const res = await fetch(`/api/courses/${courseId}/lessons/${lessonId}/reject`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ note }),
       })
@@ -290,6 +293,7 @@ export default function AdminCoursesPage() {
         <div className="relative w-full sm:w-96">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-label="Search courses by title, category, instructor, or level"
             placeholder="Search by title, category, instructor, level..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}

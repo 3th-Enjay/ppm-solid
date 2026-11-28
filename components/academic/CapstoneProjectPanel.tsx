@@ -39,10 +39,10 @@ export function CapstoneProjectPanel({ courseId, token }: CapstoneProjectPanelPr
     setLoading(true)
     setError(null)
     try {
+      const authHeader: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
       const res = await fetch(`/api/courses/${courseId}/projects`, {
-        headers: {
-          Authorization: `Bearer ${token || ""}`,
-        },
+        credentials: "include",
+        headers: authHeader,
       })
 
       if (!res.ok) {
@@ -69,7 +69,7 @@ export function CapstoneProjectPanel({ courseId, token }: CapstoneProjectPanelPr
           // Fetch grade if any
           const gradeRes = await fetch(
             `/api/courses/${courseId}/submissions/${userSub.id}/grade?type=project`,
-            { headers: { Authorization: `Bearer ${token || ""}` } },
+            { credentials: "include", headers: authHeader },
           )
           if (gradeRes.ok) {
             const gradeData = await gradeRes.json()
@@ -102,9 +102,10 @@ export function CapstoneProjectPanel({ courseId, token }: CapstoneProjectPanelPr
     try {
       const res = await fetch(`/api/courses/${courseId}/projects`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           projectId: selectedProject.id,

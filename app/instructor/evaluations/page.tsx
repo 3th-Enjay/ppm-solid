@@ -83,9 +83,8 @@ export default function InstructorEvaluationsPage() {
       setLoadingCourses(true)
       try {
         const res = await fetch(`/api/courses?instructorId=${encodeURIComponent(user.id)}&includeDrafts=true`, {
-          headers: {
-            Authorization: `Bearer ${token || ""}`,
-          },
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         })
         const data = await res.json()
         const userCourses = data.courses || []
@@ -113,9 +112,8 @@ export default function InstructorEvaluationsPage() {
       setLoadingSubmissions(true)
       try {
         const res = await fetch(`/api/courses/${selectedCourseId}/submissions`, {
-          headers: {
-            Authorization: `Bearer ${token || ""}`,
-          },
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         })
         if (!res.ok) {
           setSubmissions([])
@@ -196,7 +194,8 @@ export default function InstructorEvaluationsPage() {
           : `/api/courses/${sub.courseId}/rubrics?projectId=${encodeURIComponent(sub.targetId)}`
 
       const rubricRes = await fetch(rubricUrl, {
-        headers: { Authorization: `Bearer ${token || ""}` },
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       })
       if (rubricRes.ok) {
         const rubricData = await rubricRes.json()
@@ -231,7 +230,10 @@ export default function InstructorEvaluationsPage() {
       try {
         const gradeRes = await fetch(
           `/api/courses/${sub.courseId}/submissions/${sub.id}/grade?type=${sub.submissionType}`,
-          { headers: { Authorization: `Bearer ${token || ""}` } },
+          {
+            credentials: "include",
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          },
         )
         if (gradeRes.ok) {
           const data = await gradeRes.json()
@@ -284,9 +286,10 @@ export default function InstructorEvaluationsPage() {
 
       const res = await fetch(`/api/courses/${activeSubmission.courseId}/submissions/${activeSubmission.id}/grade`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(payload),
       })
@@ -342,11 +345,11 @@ export default function InstructorEvaluationsPage() {
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <Badge className="bg-blue-600 text-white">Engineering Faculty</Badge>
+            <Badge variant="lavender">SkillUp Faculty</Badge>
             <Badge variant="outline" className="border-border/80">Academic Evaluation</Badge>
           </div>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Evaluation & Grading Workspace
+          <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#231651] sm:text-3xl">
+            Evaluation &amp; Grading Workspace
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Review student code submissions, verify project deployments, score against academic rubrics, and deliver structured feedback.
@@ -434,8 +437,12 @@ export default function InstructorEvaluationsPage() {
         </div>
 
         <div className="relative w-full sm:w-72">
+          <Label htmlFor="evaluations-search" className="sr-only">
+            Search student or submission title
+          </Label>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            id="evaluations-search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search student or title..."

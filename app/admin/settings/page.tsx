@@ -28,10 +28,10 @@ type AdminSettings = {
 const DEFAULT_SETTINGS: AdminSettings = {
   siteName: getAcademyName(),
   siteDescription: DEFAULT_ACADEMY_DESCRIPTION,
-  contactEmail: "admissions@techacademy.edu",
-  supportEmail: "support@techacademy.edu",
+  contactEmail: "admissions@skillupdigitech.com",
+  supportEmail: "support@skillupdigitech.com",
   emailNotifications: true,
-  courseApproval: false,
+  courseApproval: true,
   autoEnrollment: true,
   certificateGeneration: true,
   maintenanceMode: false,
@@ -50,9 +50,8 @@ export default function AdminSettingsPage() {
       setLoading(true)
       try {
         const res = await fetch("/api/admin/settings", {
-          headers: {
-            Authorization: `Bearer ${token || ""}`,
-          },
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         })
         const data = await res.json()
         if (!res.ok || !data.settings) {
@@ -71,11 +70,7 @@ export default function AdminSettingsPage() {
       }
     }
 
-    if (token) {
-      loadSettings()
-    } else {
-      setLoading(false)
-    }
+    void loadSettings()
   }, [token, toast])
 
   const handleSave = async () => {
@@ -83,9 +78,10 @@ export default function AdminSettingsPage() {
     try {
       const res = await fetch("/api/admin/settings", {
         method: "PUT",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(settings),
       })

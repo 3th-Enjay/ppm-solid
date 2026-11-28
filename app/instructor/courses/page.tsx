@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { MotifLoadingState } from "@/components/brand/motifs"
 import {
   AlertCircle,
   BookOpen,
@@ -35,9 +37,8 @@ export default function InstructorCoursesPage() {
       setLoading(true)
       try {
         const res = await fetch(`/api/courses?instructorId=${encodeURIComponent(user.id)}&includeDrafts=true`, {
-          headers: {
-            Authorization: `Bearer ${token || ""}`,
-          },
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         })
         const data = await res.json()
         setCourses(data.courses || [])
@@ -76,16 +77,16 @@ export default function InstructorCoursesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#231651] sm:text-3xl">
             Course Management
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Author, structure, and maintain your technology courses, modules, and lessons.
           </p>
         </div>
-        <Button asChild className="bg-blue-600 text-white hover:bg-blue-700">
+        <Button asChild variant="cta" className="min-h-11 rounded-xl">
           <Link href="/instructor/courses/new">
-            <Plus className="mr-2 h-4 w-4" />
+            <Plus className="h-4 w-4" />
             New Course
           </Link>
         </Button>
@@ -93,12 +94,9 @@ export default function InstructorCoursesPage() {
 
       {/* Loading state */}
       {loading ? (
-        <Card variant="elevated">
-          <CardContent className="flex items-center gap-3 p-6 text-muted-foreground">
-            <Clock className="h-5 w-5 animate-pulse text-blue-600" />
-            <span>Loading your courses...</span>
-          </CardContent>
-        </Card>
+        <div className="flex min-h-[30vh] items-center justify-center">
+          <MotifLoadingState label="Loading your courses..." />
+        </div>
       ) : null}
 
       {/* Overview Card */}
@@ -153,8 +151,12 @@ export default function InstructorCoursesPage() {
           </div>
 
           <div className="relative w-full sm:w-72">
+            <Label htmlFor="instructor-courses-search" className="sr-only">
+              Filter courses by title or category
+            </Label>
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              id="instructor-courses-search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter by title or category..."
@@ -235,7 +237,7 @@ export default function InstructorCoursesPage() {
                           View
                         </Link>
                       </Button>
-                      <Button size="sm" asChild className="flex-1 bg-blue-600 text-white hover:bg-blue-700 text-xs">
+                      <Button size="sm" variant="cta" asChild className="min-h-10 flex-1 rounded-xl text-xs">
                         <Link href={`/instructor/courses/${course.id}/content`}>
                           <Layers className="mr-1.5 h-3.5 w-3.5" />
                           Curriculum
@@ -273,7 +275,7 @@ export default function InstructorCoursesPage() {
             <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
               You haven't created any technology courses yet. Start creating your curriculum with modules, lessons, and code examples.
             </p>
-            <Button asChild className="mt-4 bg-blue-600 text-white hover:bg-blue-700">
+            <Button asChild variant="cta" className="mt-4 min-h-11 rounded-xl">
               <Link href="/instructor/courses/new">
                 <Plus className="mr-2 h-4 w-4" />
                 Create Your First Course

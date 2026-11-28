@@ -1,5 +1,5 @@
 ﻿import { redirect } from "next/navigation"
 
-export default function RegisterOnlinePage() {
-  redirect("/register")
+export default function RegisterOnlineRedirectPage() {
+  redirect("/register?programme=skill-acquisition")
 }

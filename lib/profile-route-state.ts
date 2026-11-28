@@ -1,4 +1,4 @@
-export type ProfileTab = "training" | "general" | "security"
+export type ProfileTab = "general" | "training" | "security"
 export type ProfileRouteSuccess = "setup-complete" | "profile-saved" | "password-updated"
 export type ProfileRouteState = {
   tab?: ProfileTab | null
@@ -10,11 +10,21 @@ export type ProfileRouteState = {
 
 const PROFILE_ROUTE_KEYS: (keyof ProfileRouteState)[] = ["tab", "highlight", "success", "setup", "updated"]
 
+function normalizeProfileTab(raw: string | null): ProfileTab | null {
+  if (raw === "general" || raw === "training" || raw === "security") return raw
+  if (raw === "settings") return "security"
+  if (raw === "academic" || raw === "safeguarding") return "training"
+  return null
+}
+
 export function parseProfileRouteState(searchParams: URLSearchParams): ProfileRouteState {
   const success = searchParams.get("success")
-  const normalizedSuccess = success === "setup-complete" || success === "profile-saved" || success === "password-updated" ? (success as ProfileRouteSuccess) : null
+  const normalizedSuccess =
+    success === "setup-complete" || success === "profile-saved" || success === "password-updated"
+      ? (success as ProfileRouteSuccess)
+      : null
   return {
-    tab: (searchParams.get("tab") as ProfileTab) || null,
+    tab: normalizeProfileTab(searchParams.get("tab")),
     highlight: searchParams.get("highlight") || null,
     success: normalizedSuccess,
     setup: searchParams.get("setup") === "complete" ? "complete" : null,
@@ -22,7 +32,10 @@ export function parseProfileRouteState(searchParams: URLSearchParams): ProfileRo
   }
 }
 
-export function buildProfileRouteQuery(base?: URLSearchParams, overrides?: Partial<ProfileRouteState>): string {
+export function buildProfileRouteQuery(
+  base?: URLSearchParams,
+  overrides?: Partial<ProfileRouteState>,
+): string {
   const params = new URLSearchParams(base?.toString() || "")
   if (!overrides) {
     return params.toString()

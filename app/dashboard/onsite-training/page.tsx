@@ -4,404 +4,527 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import {
   ArrowRight,
-  CalendarDays,
+  Building2,
+  Calendar,
+  CalendarClock,
   CheckCircle2,
-  CreditCard,
-  Loader2,
+  Cpu,
+  ExternalLink,
+  HardDrive,
+  Laptop,
   MapPin,
+  PlugZap,
   ShieldCheck,
-  Star,
-  TimerReset,
   Users,
+  Wifi,
+  Zap,
 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { trackOnboardingEvent } from "@/lib/onboarding-analytics"
-import { DEFAULT_ONSITE_TRAINING_CONFIG, type OnsiteTrainingConfig } from "@/lib/onsite-training-shared"
+import { ConnectedThinkingMotif, DigitalGridMotif, MotifLoadingState } from "@/components/brand/motifs"
 import { useAuthStore } from "@/lib/store"
 
-function getCountdownCopy(startDate: string) {
-  const start = new Date(`${startDate} 00:00:00`)
-  const today = new Date()
-  const msPerDay = 24 * 60 * 60 * 1000
-  const days = Math.ceil((start.getTime() - today.getTime()) / msPerDay)
-
-  if (days > 1) return `${days} days left to join this cohort`
-  if (days === 1) return "Starts tomorrow"
-  if (days === 0) return "Cohort starts today"
-  return "Enrollment remains open while slots last"
+interface CampusClassroom {
+  id: string
+  name: string
+  roomNumber?: string | null
+  capacity?: number | null
+  equipment?: string[] | null
 }
 
-export default function DashboardOnsiteTrainingPage() {
+interface CampusRecord {
+  id: string
+  name: string
+  slug: string
+  address: string
+  city: string
+  state: string
+  contactPhone?: string | null
+  contactEmail?: string | null
+  classrooms?: CampusClassroom[]
+}
+
+interface CohortRecord {
+  id: string
+  code: string
+  name: string
+  deliveryArrangement: string
+  startDate: string
+  endDate: string
+  maxCapacity: number
+  enrolledCount: number
+  status: string
+  fixedTimetableSummary?: string | null
+}
+
+interface StudentSession {
+  id: string
+  title: string
+  sessionType: string
+  deliveryChannel?: string
+  sessionDate: string
+  startTime: string
+  endTime: string
+  classroomName: string | null
+  roomNumber: string | null
+  meetingUrl: string | null
+  status?: string
+}
+
+interface StudentProgrammeSummary {
+  id: string
+  programmeName: string
+  pathwayName: string | null
+  deliveryArrangement: "hybrid" | "online"
+  byolAcknowledged: boolean
+  cohort: {
+    id: string
+    code: string
+    name: string
+    startDate: string
+    endDate: string
+  } | null
+  campus: {
+    id: string
+    name: string
+    address: string
+    city: string
+  } | null
+  sessions: StudentSession[]
+}
+
+const BYOL_CHECKLIST = [
+  {
+    icon: Cpu,
+    title: "Processor & Memory",
+    detail: "Intel Core i5 / AMD Ryzen 5 (or Apple Silicon) with at least 8GB RAM (16GB recommended for AI & Backend).",
+  },
+  {
+    icon: HardDrive,
+    title: "Storage & OS",
+    detail: "256GB+ SSD with Windows 10/11, macOS, or Linux capable of running VS Code, Git, and Node.js/Python.",
+  },
+  {
+    icon: PlugZap,
+    title: "Charger & Adapter",
+    detail: "Bring your laptop charger to every lab session. Every seat at Enugu Main Learning Centre has dedicated power.",
+  },
+]
+
+function formatCohortDate(value?: string) {
+  if (!value) return "Schedule TBA"
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return "Schedule TBA"
+  return d.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })
+}
+
+export default function CampusAndSchedulePage() {
   const { user, token } = useAuthStore()
-  const [config, setConfig] = useState<OnsiteTrainingConfig>(DEFAULT_ONSITE_TRAINING_CONFIG)
-  const [preferredLocation, setPreferredLocation] = useState<"enugu" | "abuja">(
-    user?.studentProfile?.preferredLocation || "enugu",
-  )
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState("")
+  const [campuses, setCampuses] = useState<CampusRecord[]>([])
+  const [cohorts, setCohorts] = useState<CohortRecord[]>([])
+  const [studentProgrammes, setStudentProgrammes] = useState<StudentProgrammeSummary[]>([])
+  const [loading, setLoading] = useState(true)
 
-  const isPaid = user?.studentProfile?.paymentStatus === "yes"
-
-  useEffect(() => {
-    const loadConfig = async () => {
-      try {
-        const res = await fetch("/api/onsite-training")
-        const data = await res.json()
-        if (res.ok && data?.config) {
-          setConfig(data.config)
-        }
-      } catch {
-        // keep fallback config
-      }
-    }
-
-    void loadConfig()
-  }, [])
-
-  useEffect(() => {
-    if (!token) return
-    trackOnboardingEvent("onsite_offer_viewed", {
-      role: "student",
-      mode: "onsite",
-      source: "dashboard",
-      step: "offer_page",
-    })
-    void fetch("/api/onboarding/state", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ markOnsiteViewed: true }),
-    })
+  const authHeaders = useMemo(() => {
+    return token ? { Authorization: `Bearer ${token}` } : undefined
   }, [token])
 
-  const selectedLocation = config.locations[preferredLocation]
-  const locationSummary = useMemo(() => `${selectedLocation.label} - ${selectedLocation.startsOn}`, [selectedLocation])
-  const countdownCopy = useMemo(() => getCountdownCopy(selectedLocation.startsOn), [selectedLocation])
-  const cohortStatusLabel = isPaid ? "Seat reserved" : `${selectedLocation.slotsLeft} seats left`
-  const learnerHubStatusCopy = isPaid
-    ? "Your learner hub now reflects a paid onsite path with cohort, seat, and payment visibility."
-    : "When you pay, your learner hub will reflect this cohort, your payment reference, and your onsite identity."
+  useEffect(() => {
+    let cancelled = false
 
-  const handleCheckout = async () => {
-    if (!token) return
-    setLoading(true)
-    setError("")
+    async function loadCampusData() {
+      setLoading(true)
+      try {
+        const [campusesRes, cohortsRes, studentProgRes] = await Promise.all([
+          fetch("/api/campuses", { credentials: "include" }),
+          fetch("/api/cohorts?deliveryArrangement=hybrid", { credentials: "include" }),
+          fetch("/api/student/programmes", { headers: authHeaders, credentials: "include" }),
+        ])
 
-    try {
-      trackOnboardingEvent("onsite_checkout_started", {
-        role: "student",
-        mode: "onsite",
-        source: "dashboard",
-        step: preferredLocation,
-      })
+        if (cancelled) return
 
-      await fetch("/api/onboarding/state", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ markOnsiteCheckoutStarted: true }),
-      })
-
-      const res = await fetch("/api/payments/initialize-onsite", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ preferredLocation }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data?.authorization_url) {
-        throw new Error(data?.error || "Unable to start onsite payment")
+        if (campusesRes.ok) {
+          const data = await campusesRes.json()
+          setCampuses(data.campuses || [])
+        }
+        if (cohortsRes.ok) {
+          const data = await cohortsRes.json()
+          setCohorts(data.cohorts || [])
+        }
+        if (studentProgRes.ok) {
+          const data = await studentProgRes.json()
+          setStudentProgrammes(data.enrolments || [])
+        }
+      } catch (err) {
+        console.error("Failed to load campus & schedule data:", err)
+      } finally {
+        if (!cancelled) setLoading(false)
       }
-      window.location.href = data.authorization_url
-    } catch (checkoutError: any) {
-      trackOnboardingEvent("onsite_checkout_failed", {
-        role: "student",
-        mode: "onsite",
-        source: "dashboard",
-      })
-      setError(checkoutError?.message || "Unable to start onsite payment")
-      setLoading(false)
     }
+
+    void loadCampusData()
+    return () => {
+      cancelled = true
+    }
+  }, [authHeaders, user?.id])
+
+  const primaryCampus = campuses[0] || {
+    id: "enugu-main",
+    name: "SkillUp Main Learning Centre",
+    slug: "enugu-main-centre",
+    address: "14 Garden Avenue, GRA",
+    city: "Enugu",
+    state: "Enugu State",
+    contactEmail: "admissions@skillupdigitech.com",
+    classrooms: [
+      { id: "lab-1", name: "Lab 1 — Turing Room", roomNumber: "Room 101", capacity: 24 },
+      { id: "lab-2", name: "Lab 2 — Lovelace Room", roomNumber: "Room 102", capacity: 24 },
+    ],
+  }
+
+  const primaryCampusAddress = useMemo(() => {
+    const addr = (primaryCampus.address || "").trim()
+    const city = (primaryCampus.city || "").trim()
+    if (!city || addr.toLowerCase().includes(city.toLowerCase())) return addr
+    return `${addr}, ${city}`
+  }, [primaryCampus.address, primaryCampus.city])
+
+  const hybridEnrolment = useMemo(
+    () => studentProgrammes.find((p) => p.deliveryArrangement === "hybrid") || null,
+    [studentProgrammes],
+  )
+
+  const upcomingSessions = useMemo(() => {
+    return (hybridEnrolment?.sessions || []).filter((s) => s.status !== "cancelled")
+  }, [hybridEnrolment])
+
+  const openCohorts = useMemo(() => {
+    return cohorts.filter((c) => c.status !== "archived" && c.status !== "completed")
+  }, [cohorts])
+
+  if (loading) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-7xl items-center justify-center p-6">
+        <MotifLoadingState label="Loading Enugu Centre labs, cohorts, and timetable..." />
+      </div>
+    )
   }
 
   return (
-    <div className="space-y-8 p-4 md:p-6 lg:p-8">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold md:text-4xl">Onsite Training</h1>
-        <p className="max-w-3xl text-muted-foreground">
-          Upgrade from your student dashboard, complete payment with Paystack, and move into a premium hands-on training track that also updates your learner hub with onsite status, payment reference, and cohort details.
-        </p>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-8 p-4 md:p-6 lg:p-8">
+      {/* ================= HERO: ENUGU MAIN LEARNING CENTRE ================= */}
+      <section className="relative overflow-hidden rounded-3xl bg-skillup-hero text-white shadow-[var(--shadow-lifted)]">
+        <DigitalGridMotif className="pointer-events-none absolute inset-0 h-full w-full text-[#D6FFF6] opacity-[0.09]" />
+        <div className="relative z-10 grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center lg:p-10">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="mint" className="text-xs font-bold uppercase tracking-wider">
+                Campus &amp; Schedule
+              </Badge>
+              <Badge variant="outline" className="border-[#D6FFF6]/40 bg-white/10 text-xs text-[#D6FFF6]">
+                <MapPin className="h-3.5 w-3.5" />
+                Enugu GRA Campus
+              </Badge>
+            </div>
 
-      <Card variant="elevated" className={`overflow-hidden transition-all duration-200 motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-lg ${
-        isPaid
-          ? "border-amber-300/70 bg-gradient-to-br from-amber-100/80 via-background to-orange-100/70 dark:border-amber-800/70 dark:from-amber-950/35 dark:via-background dark:to-orange-950/20"
-          : "border-primary/20 bg-gradient-to-br from-primary/10 via-background to-accent/10 dark:border-primary/25 dark:from-primary/15 dark:via-background dark:to-accent/15"
-      }`}>
-        <CardContent className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:p-8">
-          <div className="space-y-5">
-            <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-              <span className="rounded-full border border-primary/20 bg-background/80 px-3 py-1.5 dark:border-primary/25 dark:bg-background/90">Premium cohort</span>
-              <span className="rounded-full border border-primary/20 bg-background/80 px-3 py-1.5 dark:border-primary/25 dark:bg-background/90">{countdownCopy}</span>
-              <span className="rounded-full border border-primary/20 bg-background/80 px-3 py-1.5 dark:border-primary/25 dark:bg-background/90">{cohortStatusLabel}</span>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl md:text-4xl">
+              {primaryCampus.name}
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-[#E8E3F5]/90 md:text-base">
+              Hands-on hybrid engineering and digital design labs at{" "}
+              <strong className="text-white">{primaryCampusAddress}</strong>. Every physical cohort follows a published Fixed Timetable backed by uninterrupted dual-source power,
+              enterprise fibre internet, and instructor-led code reviews.
+            </p>
+
+            <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold text-[#D6FFF6]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6FFF6]/25 bg-white/10 px-3 py-1.5">
+                <Zap className="h-3.5 w-3.5" /> 100% Dual-Source Power
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6FFF6]/25 bg-white/10 px-3 py-1.5">
+                <Wifi className="h-3.5 w-3.5" /> Dedicated Fibre Internet
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6FFF6]/25 bg-white/10 px-3 py-1.5">
+                <Laptop className="h-3.5 w-3.5" /> Mandatory BYOL Standard
+              </span>
             </div>
-            <div className="space-y-3">
-              <h2 className="text-3xl font-semibold leading-tight md:text-4xl">Become an industry-ready technology engineer with immersive, in-person training.</h2>
-              <p className="max-w-2xl text-sm text-muted-foreground md:text-base">
-                {config.formDescription} The onsite pathway combines theory, practice, internship support, and certification in one guided intensive.
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl border bg-background/80 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Cohort starts</p>
-                <p className="mt-2 text-base font-semibold">{locationSummary}</p>
-              </div>
-              <div className="rounded-2xl border bg-background/80 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Limited slots</p>
-                <p className="mt-2 text-base font-semibold">{selectedLocation.slotsLeft} seats left</p>
-              </div>
-              <div className="rounded-2xl border bg-background/80 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Social proof</p>
-                <p className="mt-2 text-base font-semibold">{selectedLocation.enrolledCount}+ learners enrolled</p>
-              </div>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Button variant="cta" onClick={handleCheckout} disabled={loading || isPaid}>
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Preparing checkout...
-                  </>
-                ) : isPaid ? (
-                  "Onsite Training Active"
-                ) : (
-                  <>
-                    Register and pay
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </>
-                )}
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/dashboard/payments">View payments</Link>
+
+            <div className="flex flex-wrap gap-3 pt-2">
+              {hybridEnrolment ? (
+                <Button variant="mint" size="lg" asChild className="rounded-2xl text-xs sm:text-sm">
+                  <Link href="/dashboard/courses">
+                    Open Active Courses
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+              ) : (
+                <Button variant="mint" size="lg" asChild className="rounded-2xl text-xs sm:text-sm">
+                  <Link href="/courses">
+                    Enrol in a Hybrid Cohort
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+              )}
+              <Button variant="outline-dark" size="lg" asChild className="rounded-2xl text-xs sm:text-sm">
+                <Link href="/welcome/student">Configure Learning Mode</Link>
               </Button>
             </div>
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
           </div>
 
-          <Card className="border-primary/15 bg-background/80 dark:border-primary/25 dark:bg-background/90">
-            <CardHeader>
-              <CardTitle className="text-base">At a glance</CardTitle>
-              <CardDescription>Everything that becomes visible in your learner record when you switch to the onsite pathway.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm text-muted-foreground">
-              <div className="flex items-start gap-3 rounded-2xl border bg-background p-3">
-                <CalendarDays className="mt-0.5 h-4 w-4 text-primary" />
-                <div>
-                  <p className="font-medium text-foreground">{config.durationDays} days intensive</p>
-                  <p>{config.hours}+ hours across theory and practical sessions.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3 rounded-2xl border bg-background p-3">
-                <ShieldCheck className="mt-0.5 h-4 w-4 text-primary" />
-                <div>
-                  <p className="font-medium text-foreground">Certification and support</p>
-                  <p>{config.paymentProviderHint}, internship support, and recommendation guidance.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3 rounded-2xl border bg-background p-3">
-                <CreditCard className="mt-0.5 h-4 w-4 text-primary" />
-                <div>
-                  <p className="font-medium text-foreground">One secure payment</p>
-                  <p>NGN {config.registrationFeeNgn.toLocaleString("en-NG")} via Paystack.</p>
-                </div>
-              </div>
-              <div className="rounded-2xl border bg-primary/5 p-4 dark:bg-primary/10">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Support line</p>
-                <p className="mt-2 font-medium text-foreground">{config.supportPhone}</p>
-              </div>
-              <div className="rounded-2xl border bg-background p-4 dark:bg-background/80">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Learner hub status</p>
-                <p className="mt-2 font-medium text-foreground">{isPaid ? "Premium onsite identity active" : "Learner hub will update after payment"}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{learnerHubStatusCopy}</p>
-              </div>
-            </CardContent>
-          </Card>
-        </CardContent>
-      </Card>
+          <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#150C33] shadow-xl">
+            <img
+              src="/images/campus/enugu-coding-lab.jpg"
+              alt="SkillUp Digitech Academy coding lab at Enugu Main Learning Centre"
+              className="aspect-[16/10] w-full object-cover"
+            />
+            <div className="flex items-center justify-between gap-2 bg-[#150C33]/95 px-4 py-3 text-xs text-[#E8E3F5]">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Building2 className="h-3.5 w-3.5 text-[#D6FFF6]" />
+                {primaryCampusAddress}
+              </span>
+              <span className="font-mono text-[11px] text-[#D6FFF6]">Mon–Sat Labs</span>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-6">
-          <Card variant="elevated" className="border-primary/20 transition-all duration-200 motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-lg">
-            <CardHeader>
-              <CardTitle>{config.formTitle}</CardTitle>
-              <CardDescription>Choose a location and see why the onsite path is positioned as a premium upgrade inside the student journey.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-2xl border bg-muted/30 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Duration</p>
-                  <p className="mt-2 text-lg font-semibold">{config.durationDays} Days</p>
-                </div>
-                <div className="rounded-2xl border bg-muted/30 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Hours</p>
-                  <p className="mt-2 text-lg font-semibold">{config.hours}+ Hours</p>
-                </div>
-                <div className="rounded-2xl border bg-muted/30 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Price</p>
-                  <p className="mt-2 text-lg font-semibold">NGN {config.registrationFeeNgn.toLocaleString("en-NG")}</p>
-                </div>
-                <div className="rounded-2xl border bg-muted/30 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Urgency</p>
-                  <p className="mt-2 text-lg font-semibold">{selectedLocation.slotsLeft} slots left</p>
-                </div>
+      {/* ================= YOUR ACTIVE TIMETABLE & SESSIONS ================= */}
+      <section className="grid gap-6 lg:grid-cols-3">
+        <Card className="overflow-hidden rounded-3xl border-border bg-card py-0 shadow-[var(--shadow-soft)] lg:col-span-2">
+          <CardHeader className="border-b border-border/70 bg-[#F8FAFB] p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#613399]">Live Schedule</p>
+                <CardTitle className="mt-0.5 font-display text-xl font-bold text-[#231651]">
+                  {hybridEnrolment ? "Your Assigned Enugu Lab Sessions" : "Upcoming Enugu Hybrid Cohorts"}
+                </CardTitle>
               </div>
+              <Badge variant={hybridEnrolment ? "mint" : "lavender"}>
+                {hybridEnrolment
+                  ? `Cohort ${hybridEnrolment.cohort?.code || "Active"}`
+                  : `${openCohorts.length} Live ${openCohorts.length === 1 ? "Cohort" : "Cohorts"}`}
+              </Badge>
+            </div>
+          </CardHeader>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">What you get</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3 text-sm text-muted-foreground">
-                    {config.benefits.map((benefit) => (
-                      <div key={benefit} className="inline-flex items-start gap-2">
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 text-primary" />
-                        <span>{benefit}</span>
+          <CardContent className="space-y-4 p-6">
+            {hybridEnrolment ? (
+              upcomingSessions.length > 0 ? (
+                <div className="space-y-3">
+                  {upcomingSessions.map((session) => (
+                    <div
+                      key={session.id}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-[#F8FAFB] p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="font-display text-sm font-bold text-[#231651]">{session.title}</h2>
+                          <Badge variant="lavender" className="text-[10px] capitalize">
+                            {session.deliveryChannel || session.sessionType || "Lab"}
+                          </Badge>
+                        </div>
+                        <p className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="h-3.5 w-3.5 text-[#613399]" />
+                            {formatCohortDate(session.sessionDate)}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarClock className="h-3.5 w-3.5 text-[#613399]" />
+                            {session.startTime} – {session.endTime}
+                          </span>
+                          {session.classroomName ? (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3.5 w-3.5 text-[#0A5C4A]" />
+                              {session.classroomName}
+                              {session.roomNumber ? ` (${session.roomNumber})` : ""}
+                            </span>
+                          ) : null}
+                        </p>
                       </div>
-                    ))}
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Choose location</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="preferredLocation">Training location</Label>
-                      <Select value={preferredLocation} onValueChange={(value) => setPreferredLocation(value as "enugu" | "abuja")}>
-                        <SelectTrigger id="preferredLocation">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="enugu">{config.locations.enugu.label}</SelectItem>
-                          <SelectItem value="abuja">{config.locations.abuja.label}</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      {session.meetingUrl ? (
+                        <Button asChild size="sm" variant="outline" className="shrink-0 rounded-xl text-xs">
+                          <a href={session.meetingUrl} target="_blank" rel="noopener noreferrer">
+                            Join Online Stream
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        </Button>
+                      ) : null}
                     </div>
-                    <div className="rounded-2xl border bg-muted/30 p-4 text-sm text-muted-foreground">
-                      <p className="inline-flex items-center gap-2 font-medium text-foreground"><MapPin className="h-4 w-4 text-primary" /> {selectedLocation.label} - {selectedLocation.venue}</p>
-                      <p className="mt-2 inline-flex items-center gap-2"><CalendarDays className="h-4 w-4 text-primary" /> Starts {selectedLocation.startsOn}</p>
-                      <p className="mt-2 inline-flex items-center gap-2"><TimerReset className="h-4 w-4 text-primary" /> {countdownCopy}</p>
-                      <p className="mt-2 inline-flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> {selectedLocation.enrolledCount}+ learners have already chosen this route.</p>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center py-6 text-center">
+                  <img
+                    src="/images/illustrations/empty-schedule.svg"
+                    alt="Lab timetable awaiting instructor publication"
+                    className="mb-3 h-28 w-44 object-contain"
+                  />
+                  <h2 className="font-display text-base font-bold text-[#231651]">
+                    Cohort Seat Active — Timetable Publishing Soon
+                  </h2>
+                  <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
+                    You are enrolled in <strong>{hybridEnrolment.pathwayName || hybridEnrolment.programmeName}</strong>{" "}
+                    ({hybridEnrolment.cohort?.name || "Enugu Hybrid Cohort"}). As soon as your instructor posts
+                    weekly lab sessions, dates and room assignments will appear here automatically.
+                  </p>
+                </div>
+              )
+            ) : openCohorts.length > 0 ? (
+              <div className="space-y-3">
+                {openCohorts.map((cohort) => {
+                  const seatsRemaining = Math.max(0, (cohort.maxCapacity || 24) - (cohort.enrolledCount || 0))
+                  return (
+                    <div
+                      key={cohort.id}
+                      className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-[#F8FAFB] p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-md bg-[#E8E3F5] px-2 py-0.5 font-mono text-xs font-semibold text-[#613399]">
+                            {cohort.code}
+                          </span>
+                          <h2 className="font-display text-sm font-bold text-[#231651]">{cohort.name}</h2>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {formatCohortDate(cohort.startDate)} – {formatCohortDate(cohort.endDate)}
+                          {cohort.fixedTimetableSummary ? ` · ${cohort.fixedTimetableSummary}` : ""}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        <Badge variant={seatsRemaining > 0 ? "mint" : "outline"} className="text-xs">
+                          <Users className="h-3 w-3" />
+                          {seatsRemaining > 0 ? `${seatsRemaining} seats open` : "Cohort Full"}
+                        </Badge>
+                        <Button asChild size="sm" variant="cta" className="rounded-xl text-xs">
+                          <Link href="/courses">
+                            Select Track
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                      </div>
                     </div>
-                  </CardContent>
-                </Card>
+                  )
+                })}
               </div>
-            </CardContent>
-          </Card>
+            ) : (
+              <div className="flex flex-col items-center py-6 text-center">
+                <img
+                  src="/images/illustrations/empty-schedule.svg"
+                  alt="No open hybrid cohorts right now"
+                  className="mb-3 h-28 w-44 object-contain"
+                />
+                <h2 className="font-display text-base font-bold text-[#231651]">
+                  Next Enugu Hybrid Intake Opening Soon
+                </h2>
+                <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
+                  Browse our self-paced and live online programmes today, or complete your 3-step onboarding preferences
+                  so admissions can reserve your seat in the next Enugu GRA cohort.
+                </p>
+                <Button asChild size="sm" variant="cta" className="mt-4">
+                  <Link href="/courses">Explore All Programmes</Link>
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="border-primary/15 transition-all duration-200 motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md">
-              <CardHeader>
-                <CardTitle className="text-base">Why learners upgrade</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <p>Onsite hybrid students get immersive hands-on lab practice, mentor code reviews, and direct preparation for technology industry careers.</p>
-                <p>The curriculum is built for practical execution, portfolio building, and job-readiness rather than passive tutorial watching alone.</p>
-              </CardContent>
-            </Card>
-            <Card className="border-primary/15 transition-all duration-200 motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md">
-              <CardHeader>
-                <CardTitle className="text-base">Online vs onsite</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div className="rounded-2xl border bg-background p-3">
-                  <p className="font-medium text-foreground">Online student</p>
-                  <p className="text-muted-foreground">Buy courses individually and learn at your own pace.</p>
-                </div>
-                <div className="rounded-2xl border bg-primary/5 p-3">
-                  <p className="font-medium text-foreground">Onsite student</p>
-                  <p className="text-muted-foreground">Join a guided cohort with practical sessions, certification, and internship support.</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Card className="border-primary/15 transition-all duration-200 motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md">
-            <CardHeader>
-              <CardTitle className="text-base">Learner testimonials</CardTitle>
-              <CardDescription>Proof points to support the upgrade decision.</CardDescription>
+        {/* RIGHT COLUMN: ENUGU CLASSROOMS & FIXED TIMETABLE POLICY */}
+        <div className="space-y-6">
+          <Card className="relative overflow-hidden rounded-3xl border-border bg-card py-0 shadow-[var(--shadow-soft)]">
+            <ConnectedThinkingMotif className="pointer-events-none absolute -right-6 -bottom-6 h-32 w-32 text-[#613399] opacity-15" />
+            <CardHeader className="border-b border-border/70 bg-[#F8FAFB] p-5">
+              <CardTitle className="font-display text-base font-bold text-[#231651]">
+                Enugu Training Labs
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Dedicated rooms at {primaryCampusAddress}
+              </CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-3">
-              {config.testimonials.map((testimonial) => (
-                <div key={`${testimonial.name}-${testimonial.role}`} className="rounded-2xl border bg-background p-4 text-sm text-muted-foreground">
-                  <div className="mb-3 inline-flex gap-1 text-primary">
-                    {Array.from({ length: 5 }).map((_, index) => (
-                      <Star key={`${testimonial.name}-${index}`} className="h-4 w-4 fill-current" />
-                    ))}
+            <CardContent className="relative z-10 space-y-3 p-5">
+              {(primaryCampus.classrooms || []).map((room) => (
+                <div
+                  key={room.id}
+                  className="rounded-2xl border border-border/80 bg-[#F8FAFB] p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-display font-bold text-[#231651]">{room.name}</p>
+                    {room.capacity ? (
+                      <Badge variant="lavender" className="text-[10px]">
+                        {room.capacity} seats max
+                      </Badge>
+                    ) : null}
                   </div>
-                  <p>"{testimonial.quote}"</p>
-                  <div className="mt-4">
-                    <p className="font-medium text-foreground">{testimonial.name}</p>
-                    <p>{testimonial.role}</p>
-                  </div>
+                  <p className="mt-1 text-muted-foreground">
+                    {room.roomNumber ? `${room.roomNumber} · ` : ""}Power at every desk, projector &amp; high-speed
+                    fibre Wi-Fi
+                  </p>
                 </div>
               ))}
             </CardContent>
           </Card>
-        </div>
 
-        <div className="space-y-4">
-          <Card className="border-primary/15 transition-all duration-200 motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md">
-            <CardHeader>
-              <CardTitle className="text-base">Access model</CardTitle>
+          <Card className="overflow-hidden rounded-3xl border-border bg-card py-0 shadow-[var(--shadow-soft)]">
+            <CardHeader className="border-b border-border/70 bg-[#F8FAFB] p-5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#0A5C4A]" />
+                <CardTitle className="font-display text-base font-bold text-[#231651]">
+                  Fixed Timetable &amp; Tuition Policy
+                </CardTitle>
+              </div>
             </CardHeader>
-            <CardContent className="space-y-3 text-sm text-muted-foreground">
-              <p className="inline-flex items-center gap-2 font-medium text-foreground"><CheckCircle2 className="h-4 w-4 text-primary" /> Onsite paid</p>
-              <p>All courses unlock after payment verification succeeds.</p>
-              <p className="inline-flex items-center gap-2 font-medium text-foreground"><CreditCard className="h-4 w-4 text-primary" /> Regular student</p>
-              <p>Buy courses individually when you want access to paid content.</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-primary/15 transition-all duration-200 motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md">
-            <CardHeader>
-              <CardTitle className="text-base">Current status</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm text-muted-foreground">
-              <p>Training mode: <span className="font-medium text-foreground capitalize">{user?.studentProfile?.trainingMode || "online"}</span></p>
-              <p>Payment status: <span className="font-medium text-foreground">{isPaid ? "Paid" : "Not yet paid"}</span></p>
-              <p>Selected location: <span className="font-medium text-foreground">{user?.studentProfile?.preferredLocation ? config.locations[user.studentProfile.preferredLocation].label : selectedLocation.label}</span></p>
-              <p>Reference: <span className="font-medium text-foreground">{user?.studentProfile?.paymentReference || "Not yet created"}</span></p>
-              <p>Support: <span className="font-medium text-foreground">{config.supportPhone}</span></p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-primary/15 bg-primary/5 dark:border-primary/25 dark:bg-primary/10">
-            <CardHeader>
-              <CardTitle className="text-base">Ready to secure your seat?</CardTitle>
-              <CardDescription>The checkout flow sends you to Paystack and returns you to your dashboard context, where your learner hub can reflect the new onsite state.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Button variant="cta" className="w-full" onClick={handleCheckout} disabled={loading || isPaid}>
-                {loading ? "Preparing checkout..." : isPaid ? "Onsite Training Active" : "Proceed to secure payment"}
-              </Button>
-              <Button asChild variant="outline" className="w-full bg-transparent">
-                <Link href="/dashboard/profile">Review student profile</Link>
+            <CardContent className="space-y-3 p-5 text-xs leading-relaxed text-muted-foreground">
+              <p>
+                <strong className="text-[#150C33]">Fixed Cohort Schedule:</strong> Hybrid cohorts run on structured
+                weekly sessions (no ad-hoc rescheduling) so students complete projects on time with their cohort peers.
+              </p>
+              <p>
+                <strong className="text-[#150C33]">Flexible Paystack Tuition:</strong> Pay in full or use the 60% / 40%
+                two-installment option directly at checkout—atomic seat locking reserves your physical lab desk upon
+                confirmation.
+              </p>
+              <Button asChild variant="outline" size="sm" className="w-full rounded-xl text-xs">
+                <Link href="/dashboard/payments">View Payment History &amp; Receipts</Link>
               </Button>
             </CardContent>
           </Card>
         </div>
-      </div>
+      </section>
+
+      {/* ================= MANDATORY BYOL HARDWARE CHECKLIST ================= */}
+      <Card className="overflow-hidden rounded-3xl border-border bg-card py-0 shadow-[var(--shadow-soft)]">
+        <CardHeader className="border-b border-border/70 bg-[#F8FAFB] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#0A5C4A]">Mandatory Hybrid Standard</p>
+              <CardTitle className="mt-0.5 font-display text-xl font-bold text-[#231651]">
+                Bring Your Own Laptop (BYOL) Hardware Checklist
+              </CardTitle>
+            </div>
+            <Badge variant={hybridEnrolment?.byolAcknowledged ? "mint" : "lavender"}>
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {hybridEnrolment?.byolAcknowledged ? "BYOL Acknowledged" : "Required for Enugu Labs"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-4 p-6 md:grid-cols-3">
+          {BYOL_CHECKLIST.map((item) => {
+            const Icon = item.icon
+            return (
+              <div
+                key={item.title}
+                className="space-y-2 rounded-2xl border border-border/80 bg-[#F8FAFB] p-4"
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8E3F5] text-[#613399]">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h2 className="font-display text-sm font-bold text-[#231651]">{item.title}</h2>
+                <p className="text-xs leading-relaxed text-muted-foreground">{item.detail}</p>
+              </div>
+            )
+          })}
+        </CardContent>
+      </Card>
     </div>
   )
 }
-

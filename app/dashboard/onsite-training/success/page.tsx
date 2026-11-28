@@ -3,12 +3,13 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { AlertCircle, CheckCircle2, Loader2, RefreshCcw, SearchCheck, XCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { MotifLoadingState } from "@/components/brand/motifs"
 import { trackOnboardingEvent } from "@/lib/onboarding-analytics"
 import { formatCurrency, formatDate } from "@/lib/utils/format"
-import { AlertCircle, CheckCircle, Loader2, RefreshCcw, SearchCheck, XCircle } from "lucide-react"
 
 type OnsitePayment = {
   reference: string
@@ -35,42 +36,50 @@ function DashboardOnsiteSuccessContent() {
   const [refreshing, setRefreshing] = useState(false)
   const [gatewayMessage, setGatewayMessage] = useState("")
 
-  const loadPayment = useCallback(async (isRefresh = false) => {
-    if (!paymentReference) {
-      router.push("/dashboard/onsite-training")
-      return
-    }
-
-    if (isRefresh) {
-      setRefreshing(true)
-    } else {
-      setLoading(true)
-    }
-
-    try {
-      const verifyRes = await fetch(`/api/payments/verify?reference=${encodeURIComponent(paymentReference)}`)
-      const verifyData = await verifyRes.json()
-      setGatewayMessage(verifyData.paystackMessage || verifyData.message || "")
-
-      const paymentRes = await fetch(`/api/payments?reference=${encodeURIComponent(paymentReference)}&includeDetails=true`)
-      const paymentData = await paymentRes.json()
-      const resolvedPayment = (paymentData.payments || [])[0] || null
-      setPayment(resolvedPayment)
-
-      if (resolvedPayment) {
-        trackOnboardingEvent("onsite_payment_result_viewed", {
-          role: "student",
-          mode: "onsite",
-          source: "dashboard_success",
-          status: resolvedPayment.status,
-          reference: resolvedPayment.reference,
-        })
+  const loadPayment = useCallback(
+    async (isRefresh = false) => {
+      if (!paymentReference) {
+        router.push("/dashboard/onsite-training")
+        return
       }
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
-    }
-  }, [paymentReference, router])
+
+      if (isRefresh) {
+        setRefreshing(true)
+      } else {
+        setLoading(true)
+      }
+
+      try {
+        const verifyRes = await fetch(`/api/payments/verify?reference=${encodeURIComponent(paymentReference)}`, {
+          credentials: "include",
+        })
+        const verifyData = await verifyRes.json()
+        setGatewayMessage(verifyData.paystackMessage || verifyData.message || "")
+
+        const paymentRes = await fetch(
+          `/api/payments?reference=${encodeURIComponent(paymentReference)}&includeDetails=true`,
+          { credentials: "include" },
+        )
+        const paymentData = await paymentRes.json()
+        const resolvedPayment = (paymentData.payments || [])[0] || null
+        setPayment(resolvedPayment)
+
+        if (resolvedPayment) {
+          trackOnboardingEvent("onsite_payment_result_viewed", {
+            role: "student",
+            mode: "onsite",
+            source: "dashboard_success",
+            status: resolvedPayment.status,
+            reference: resolvedPayment.reference,
+          })
+        }
+      } finally {
+        setLoading(false)
+        setRefreshing(false)
+      }
+    },
+    [paymentReference, router],
+  )
 
   useEffect(() => {
     void loadPayment(false)
@@ -87,53 +96,51 @@ function DashboardOnsiteSuccessContent() {
   const stateCopy = useMemo(() => {
     if (paymentState === "success") {
       return {
-        title: "Onsite payment successful",
-        description: "Your onsite payment was verified and your student access will reflect the onsite entitlement automatically.",
-        icon: <CheckCircle className="h-12 w-12 text-green-600" />,
-        iconClass: "bg-green-100",
-        badgeVariant: "default" as const,
+        title: "Cohort Seat Confirmed",
+        description:
+          "Your Paystack tuition payment has been verified and your Enugu Centre cohort access is now active.",
+        icon: <CheckCircle2 className="h-10 w-10 text-[#0A5C4A]" />,
+        iconClass: "bg-[#D6FFF6]",
+        badgeVariant: "mint" as const,
       }
     }
 
     if (paymentState === "manual_review") {
       return {
-        title: "Payment is under review",
-        description: "We received your transaction, but it needs a manual review before we can unlock your onsite access. Keep your reference handy and check back shortly.",
-        icon: <SearchCheck className="h-12 w-12 text-amber-600" />,
-        iconClass: "bg-amber-100",
-        badgeVariant: "secondary" as const,
+        title: "Payment Under Review",
+        description:
+          "We received your transaction, and our finance team is confirming the details. Keep your reference handy and check back shortly.",
+        icon: <SearchCheck className="h-10 w-10 text-[#613399]" />,
+        iconClass: "bg-[#E8E3F5]",
+        badgeVariant: "lavender" as const,
       }
     }
 
     if (paymentState === "pending") {
       return {
-        title: "Payment is still being verified",
-        description: "Your transaction has not finished syncing yet. Recheck the status in a moment or review the receipt details below.",
-        icon: <Loader2 className="h-12 w-12 animate-spin text-primary" />,
-        iconClass: "bg-primary/10",
-        badgeVariant: "secondary" as const,
+        title: "Verifying Your Payment",
+        description:
+          "Your Paystack transaction is still syncing. Recheck status in a moment before retrying payment.",
+        icon: <Loader2 className="h-10 w-10 animate-spin text-[#613399]" />,
+        iconClass: "bg-[#E8E3F5]",
+        badgeVariant: "lavender" as const,
       }
     }
 
     return {
-      title: "Onsite payment not completed",
-      description: "Your onsite payment could not be confirmed yet. You can retry from the onsite page or review the transaction details first.",
-      icon: <XCircle className="h-12 w-12 text-red-600" />,
-      iconClass: "bg-red-100",
+      title: "Payment Not Completed",
+      description:
+        "We could not confirm this payment yet. Review the transaction receipt or return to Campus & Schedule.",
+      icon: <XCircle className="h-10 w-10 text-destructive" />,
+      iconClass: "bg-destructive/10",
       badgeVariant: "destructive" as const,
     }
   }, [paymentState])
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center p-4">
-        <Card className="w-full max-w-lg">
-          <CardContent className="flex flex-col items-center justify-center gap-3 p-10 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <h2 className="text-xl font-semibold">Verifying onsite payment</h2>
-            <p className="text-sm text-muted-foreground">Please wait while we verify your Paystack payment.</p>
-          </CardContent>
-        </Card>
+      <div className="flex min-h-[60vh] items-center justify-center p-6">
+        <MotifLoadingState label="Verifying your Paystack transaction..." />
       </div>
     )
   }
@@ -141,12 +148,14 @@ function DashboardOnsiteSuccessContent() {
   if (!payment) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center p-4">
-        <Card className="w-full max-w-lg">
-          <CardContent className="space-y-4 p-10 text-center">
-            <h2 className="text-xl font-semibold">Payment record not found</h2>
-            <p className="text-sm text-muted-foreground">We could not load your onsite payment details yet.</p>
-            <Button asChild>
-              <Link href="/dashboard/onsite-training">Back to onsite training</Link>
+        <Card className="w-full max-w-lg rounded-3xl border-border">
+          <CardContent className="space-y-4 p-8 text-center">
+            <h1 className="font-display text-xl font-bold text-[#231651]">Payment Record Not Found</h1>
+            <p className="text-sm text-muted-foreground">
+              We could not locate that payment reference in your student account yet.
+            </p>
+            <Button asChild variant="cta">
+              <Link href="/dashboard/onsite-training">Back to Campus &amp; Schedule</Link>
             </Button>
           </CardContent>
         </Card>
@@ -155,70 +164,86 @@ function DashboardOnsiteSuccessContent() {
   }
 
   return (
-    <div className="flex min-h-[60vh] items-center justify-center p-4">
-      <Card className="w-full max-w-2xl">
-        <CardContent className="space-y-6 p-10">
+    <div className="flex min-h-[60vh] items-center justify-center p-4 md:p-8">
+      <Card className="w-full max-w-2xl rounded-3xl border-border shadow-[var(--shadow-soft)]">
+        <CardContent className="space-y-6 p-6 sm:p-10">
           <div className="text-center">
-            <div className={`mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full ${stateCopy.iconClass}`}>
+            <div className={`mx-auto mb-4 flex h-18 w-18 items-center justify-center rounded-2xl ${stateCopy.iconClass}`}>
               {stateCopy.icon}
             </div>
-            <h1 className="text-3xl font-bold">{stateCopy.title}</h1>
-            <p className="mt-2 text-muted-foreground">{stateCopy.description}</p>
+            <h1 className="font-display text-2xl font-extrabold text-[#231651] sm:text-3xl">{stateCopy.title}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{stateCopy.description}</p>
           </div>
 
-          {(paymentState === "pending" || paymentState === "manual_review") ? (
-            <Card className="border-primary/15 bg-primary/5">
-              <CardContent className="flex flex-col gap-3 p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-                <div className="inline-flex items-start gap-2">
-                  <AlertCircle className="mt-0.5 h-4 w-4 text-primary" />
-                  <span>
-                    {paymentState === "pending"
-                      ? "Verification can take a little time after Paystack redirects back. Recheck the status before retrying payment."
-                      : "Manual review usually means the payment details need an extra confirmation step from the team."}
-                  </span>
-                </div>
-                <Button variant="outline" onClick={() => void loadPayment(true)} disabled={refreshing}>
-                  {refreshing ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Rechecking
-                    </>
-                  ) : (
-                    <>
-                      <RefreshCcw className="mr-2 h-4 w-4" />
-                      Recheck status
-                    </>
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
+          {paymentState === "pending" || paymentState === "manual_review" ? (
+            <div className="flex flex-col gap-3 rounded-2xl border border-[#613399]/25 bg-[#E8E3F5]/45 p-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+              <div className="inline-flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#613399]" />
+                <span>
+                  {paymentState === "pending"
+                    ? "Verification can take a few seconds after Paystack redirects back. Recheck status before retrying."
+                    : "Manual review confirms your transaction details with our finance team."}
+                </span>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => void loadPayment(true)} disabled={refreshing}>
+                {refreshing ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Rechecking
+                  </>
+                ) : (
+                  <>
+                    <RefreshCcw className="h-3.5 w-3.5" />
+                    Recheck Status
+                  </>
+                )}
+              </Button>
+            </div>
           ) : null}
 
-          <div className="rounded-lg border bg-muted/40 p-4 text-sm">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-medium">Payment Summary</span>
-              <Badge variant={stateCopy.badgeVariant}>{payment.status}</Badge>
+          <div className="rounded-2xl border border-border bg-[#F8FAFB] p-5 text-sm">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="font-display font-bold text-[#231651]">Payment Summary</span>
+              <Badge variant={stateCopy.badgeVariant} className="capitalize">
+                {payment.status.replace("_", " ")}
+              </Badge>
             </div>
-            <div className="space-y-2">
-              <p><span className="text-muted-foreground">Reference:</span> {payment.reference}</p>
-              <p><span className="text-muted-foreground">Amount:</span> {formatCurrency(payment.amount, payment.currency as any)}</p>
-              <p><span className="text-muted-foreground">Invoice:</span> {payment.invoiceNumber || "N/A"}</p>
-              <p><span className="text-muted-foreground">Date:</span> {formatDate(payment.createdAt as any)}</p>
-              <p><span className="text-muted-foreground">Gateway Status:</span> {payment.gatewayStatus || "N/A"}</p>
-              <p><span className="text-muted-foreground">Gateway Message:</span> {gatewayMessage || payment.gatewayMessage || "N/A"}</p>
+            <div className="space-y-2 text-xs sm:text-sm">
+              <p>
+                <span className="text-muted-foreground">Reference:</span>{" "}
+                <span className="font-mono font-semibold text-foreground">{payment.reference}</span>
+              </p>
+              <p>
+                <span className="text-muted-foreground">Amount:</span>{" "}
+                <strong className="text-[#231651]">{formatCurrency(payment.amount, payment.currency as any)}</strong>
+              </p>
+              <p>
+                <span className="text-muted-foreground">Invoice:</span> {payment.invoiceNumber || "Pending"}
+              </p>
+              <p>
+                <span className="text-muted-foreground">Date:</span> {formatDate(payment.createdAt as any)}
+              </p>
+              <p>
+                <span className="text-muted-foreground">Gateway Status:</span> {payment.gatewayStatus || "Verified"}
+              </p>
+              {gatewayMessage || payment.gatewayMessage ? (
+                <p>
+                  <span className="text-muted-foreground">Note:</span> {gatewayMessage || payment.gatewayMessage}
+                </p>
+              ) : null}
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Button asChild>
-              <Link href="/dashboard">Return to dashboard</Link>
+            <Button asChild variant="cta">
+              <Link href="/dashboard">Return to Dashboard</Link>
             </Button>
             <Button variant="outline" asChild>
-              <Link href={`/dashboard/payments/${payment.reference}`}>View transaction receipt</Link>
+              <Link href={`/dashboard/payments/${payment.reference}`}>View Full Receipt</Link>
             </Button>
             {paymentState !== "success" ? (
               <Button variant="outline" asChild className="sm:col-span-2">
-                <Link href="/dashboard/onsite-training">Return to onsite training</Link>
+                <Link href="/dashboard/onsite-training">Return to Campus &amp; Schedule</Link>
               </Button>
             ) : null}
           </div>
@@ -232,12 +257,8 @@ export default function DashboardOnsiteSuccessPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[60vh] items-center justify-center p-4">
-          <Card className="w-full max-w-md">
-            <CardContent className="p-8 text-center text-sm text-muted-foreground">
-              Loading onsite payment result...
-            </CardContent>
-          </Card>
+        <div className="flex min-h-[60vh] items-center justify-center p-6">
+          <MotifLoadingState label="Loading payment confirmation..." />
         </div>
       }
     >

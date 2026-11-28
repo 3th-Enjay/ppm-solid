@@ -296,3 +296,82 @@ export function MotifCertificateBorder({ className }: { className?: string }) {
     </div>
   )
 }
+
+/**
+ * ACADEMY SIGNATURE MOTIF (AUTH & PORTAL ARCHITECTURAL CREST)
+ * Unifies all 4 SkillUp brand languages into one distinctive academy signature:
+ * Digital Grid blueprint + Connected Thinking orbital curves + Growth Path stepped risers
+ * + giant sculptural SkillUp ascending-S watermark + Maker Language registration brackets.
+ */
+export function SkillUpAcademySignatureMotif({ className = "pointer-events-none select-none", ...props }: MotifProps) {
+  const uid = useId().replace(/:/g, "")
+  const gridId = `skp-sig-grid-${uid}`
+  const beamGrad = `skp-sig-beam-${uid}`
+  const sGrad = `skp-sig-s-${uid}`
+
+  return (
+    <svg viewBox="0 0 640 820" fill="none" aria-hidden="true" className={className} {...props}>
+      <defs>
+        <pattern id={gridId} width="36" height="36" patternUnits="userSpaceOnUse">
+          <path d="M36 0H0V36" stroke="#D6FFF6" strokeOpacity="0.07" strokeWidth="1" />
+          <circle cx="0" cy="0" r="1.2" fill="#D6FFF6" fillOpacity="0.16" />
+        </pattern>
+        <linearGradient id={beamGrad} x1="40" y1="740" x2="580" y2="80" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#613399" stopOpacity="0.15" />
+          <stop offset="50%" stopColor="#9D83DB" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#D6FFF6" stopOpacity="0.9" />
+        </linearGradient>
+        <linearGradient id={sGrad} x1="120" y1="620" x2="520" y2="180" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#613399" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#D6FFF6" stopOpacity="0.12" />
+        </linearGradient>
+      </defs>
+
+      {/* Layer 1: Digital Grid Architectural Blueprint */}
+      <rect width="640" height="820" fill={`url(#${gridId})`} />
+      <rect x="72" y="108" width="36" height="36" rx="6" fill="#613399" fillOpacity="0.24" />
+      <rect x="468" y="144" width="36" height="36" rx="6" fill="#D6FFF6" fillOpacity="0.14" />
+      <rect x="504" y="180" width="36" height="36" rx="6" fill="#613399" fillOpacity="0.2" />
+      <rect x="108" y="612" width="36" height="36" rx="6" fill="#D6FFF6" fillOpacity="0.12" />
+
+      {/* Layer 2: Connected Thinking Orbital Trajectories */}
+      <ellipse cx="340" cy="400" rx="290" ry="155" transform="rotate(-24 340 400)" stroke="#B9A6E8" strokeOpacity="0.18" strokeWidth="1.4" />
+      <ellipse cx="340" cy="400" rx="215" ry="108" transform="rotate(-24 340 400)" stroke="#D6FFF6" strokeOpacity="0.16" strokeDasharray="5 9" strokeWidth="1.2" />
+      <ellipse cx="340" cy="400" rx="135" ry="64" transform="rotate(-24 340 400)" stroke="#613399" strokeOpacity="0.32" strokeWidth="1.2" />
+
+      {/* Layer 3: Sculptural Translucent SkillUp Ascending-S Crest Watermark */}
+      <g opacity="0.72">
+        <rect x="128" y="534" width="232" height="58" rx="29" fill={`url(#${sGrad})`} stroke="#9D83DB" strokeOpacity="0.18" strokeWidth="1.5" />
+        <path
+          d="M324 534L394 464C412 446 399 414 373 414H238C212 414 199 382 217 364L287 294"
+          stroke={`url(#${sGrad})`}
+          strokeWidth="56"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <rect x="236" y="256" width="192" height="58" rx="29" fill={`url(#${sGrad})`} stroke="#D6FFF6" strokeOpacity="0.2" strokeWidth="1.5" />
+        <circle cx="468" cy="285" r="32" fill="#D6FFF6" fillOpacity="0.14" stroke="#D6FFF6" strokeOpacity="0.4" strokeWidth="1.5" />
+      </g>
+
+      {/* Layer 4: Growth Path Ascending Progression Rail & Constellation Nodes */}
+      <path
+        d="M44 748H164L228 684H332L404 612H500L564 548"
+        stroke={`url(#${beamGrad})`}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="164" cy="748" r="4.5" fill="#9D83DB" fillOpacity="0.7" />
+      <circle cx="228" cy="684" r="5.5" fill="#613399" stroke="#D6FFF6" strokeOpacity="0.55" strokeWidth="1.5" />
+      <circle cx="404" cy="612" r="6" fill="#613399" stroke="#D6FFF6" strokeOpacity="0.7" strokeWidth="1.5" />
+      <circle cx="564" cy="548" r="14" fill="#D6FFF6" fillOpacity="0.14" />
+      <circle cx="564" cy="548" r="5" fill="#D6FFF6" />
+
+      {/* Layer 5: Maker Language Corner Studio Brackets & Code Ticks */}
+      <path d="M28 66V28H66" stroke="#D6FFF6" strokeOpacity="0.42" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M574 28H612V66" stroke="#9D83DB" strokeOpacity="0.45" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M28 754V792H66" stroke="#9D83DB" strokeOpacity="0.45" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M574 792H612V754" stroke="#D6FFF6" strokeOpacity="0.42" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}

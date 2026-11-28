@@ -147,34 +147,42 @@ describe("Phase 7: Finance Operations, Multi-Enrolment & Installments", () => {
   })
 
   test("4. Brevo Email Dispatch: Successfully dispatches installment reminder with idempotency", async () => {
+    const origKey = process.env.BREVO_API_KEY
+    delete process.env.BREVO_API_KEY
     const key = `p7_idem_${Date.now()}_${randomUUID()}`
-    const result = await sendInstallmentReminderEmail({
-      studentName: "Ada Lovelace",
-      studentEmail: "ada@example.com",
-      programmeName: "Career Readiness — Software Engineer",
-      installmentAmountNgn: 75000,
-      dueDate: "30 December 2026",
-      paymentLink: "https://skillup-digitech.com.ng/dashboard/payments?enrolment=123",
-      idempotencyKey: key,
-    })
 
-    assert.equal(result.success, true, "Email dispatch must succeed")
-    assert.ok(result.messageId, "Must return message ID")
+    try {
+      const result = await sendInstallmentReminderEmail({
+        studentName: "Ada Lovelace",
+        studentEmail: "ada@example.com",
+        programmeName: "Career Readiness — Software Engineer",
+        installmentAmountNgn: 75000,
+        dueDate: "30 December 2026",
+        paymentLink: "https://skillup-digitech.com.ng/dashboard/payments?enrolment=123",
+        idempotencyKey: key,
+      })
 
-    // Duplicate call with same idempotency key must skip duplicate send
-    const duplicate = await sendInstallmentReminderEmail({
-      studentName: "Ada Lovelace",
-      studentEmail: "ada@example.com",
-      programmeName: "Career Readiness — Software Engineer",
-      installmentAmountNgn: 75000,
-      dueDate: "30 December 2026",
-      paymentLink: "https://skillup-digitech.com.ng/dashboard/payments?enrolment=123",
-      idempotencyKey: key,
-    })
+      assert.equal(result.success, true, "Email dispatch must succeed")
+      assert.ok(result.messageId, "Must return message ID")
 
-    assert.equal(duplicate.success, true)
-    assert.equal(duplicate.skipped, true, "Duplicate send must be safely skipped")
+      // Duplicate call with same idempotency key must skip duplicate send
+      const duplicate = await sendInstallmentReminderEmail({
+        studentName: "Ada Lovelace",
+        studentEmail: "ada@example.com",
+        programmeName: "Career Readiness — Software Engineer",
+        installmentAmountNgn: 75000,
+        dueDate: "30 December 2026",
+        paymentLink: "https://skillup-digitech.com.ng/dashboard/payments?enrolment=123",
+        idempotencyKey: key,
+      })
 
-    await pool.query(`DELETE FROM notification_dispatches WHERE idempotency_key = $1;`, [key])
+      assert.equal(duplicate.success, true)
+      assert.equal(duplicate.skipped, true, "Duplicate send must be safely skipped")
+    } finally {
+      if (origKey !== undefined) {
+        process.env.BREVO_API_KEY = origKey
+      }
+      await pool.query(`DELETE FROM notification_dispatches WHERE idempotency_key = $1;`, [key])
+    }
   })
 })

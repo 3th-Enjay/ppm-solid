@@ -35,22 +35,14 @@ export default function AdminAnalyticsPage() {
 
   useEffect(() => {
     const loadData = async () => {
-      if (!token) return
       try {
+        const authHeader = token ? { Authorization: `Bearer ${token}` } : undefined
         const [usersRes, coursesRes, enrollmentsRes, paymentsRes, onboardingRes] = await Promise.all([
-          fetch("/api/users", {
-            headers: { Authorization: `Bearer ${token || ""}` },
-          }),
-          fetch("/api/courses?includeDrafts=true"),
-          fetch("/api/enrollments?all=true", {
-            headers: {
-              Authorization: `Bearer ${token || ""}`,
-            },
-          }),
-          fetch("/api/payments"),
-          fetch("/api/onboarding/analytics", {
-            headers: { Authorization: `Bearer ${token || ""}` },
-          }),
+          fetch("/api/users", { credentials: "include", headers: authHeader }),
+          fetch("/api/courses?includeDrafts=true", { credentials: "include", headers: authHeader }),
+          fetch("/api/enrollments?all=true", { credentials: "include", headers: authHeader }),
+          fetch("/api/payments", { credentials: "include", headers: authHeader }),
+          fetch("/api/onboarding/analytics", { credentials: "include", headers: authHeader }),
         ])
 
         const usersData = await usersRes.json()

@@ -73,9 +73,7 @@ export default function AdminInstallmentsPage() {
   }
 
   useEffect(() => {
-    if (token) {
-      void loadData()
-    }
+    void loadData()
   }, [token])
 
   const handleSendReminder = async (record: InstallmentRecord) => {
@@ -221,6 +219,7 @@ export default function AdminInstallmentsPage() {
               <div className="relative w-full sm:w-64">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  aria-label="Search installment records by student name or email"
                   placeholder="Search student or email..."
                   className="pl-8 text-xs bg-white"
                   value={searchQuery}

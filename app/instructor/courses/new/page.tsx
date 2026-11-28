@@ -129,9 +129,10 @@ export default function NewCoursePage() {
     try {
       const res = await fetch("/api/courses", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           title: trimmedTitle,
@@ -146,7 +147,7 @@ export default function NewCoursePage() {
             GBP: Number(priceGBP) || 0,
           },
           overview: overviewItems.length ? overviewItems : undefined,
-          thumbnail: thumbnail.trim() || "/placeholder.jpg",
+          thumbnail: thumbnail.trim() || "/images/courses/frontend-dev.png",
           published: publishNow,
           modules: [
             {
@@ -255,9 +256,10 @@ export default function NewCoursePage() {
     try {
       const res = await fetch("/api/categories", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ name }),
       })
@@ -279,9 +281,10 @@ export default function NewCoursePage() {
     try {
       const res = await fetch(`/api/categories/${editingCategoryId}`, {
         method: "PUT",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token || ""}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ name }),
       })
@@ -312,9 +315,11 @@ export default function NewCoursePage() {
       </div>
 
       <div className="mb-6">
-        <h1 className="text-3xl font-bold">Create New Course</h1>
-        <p className="text-muted-foreground mt-2">
-          Set up the basics. You can add modules and lessons after saving.
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#231651] sm:text-3xl">
+          Create New Course
+        </h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Set up the basics. New courses start as drafts and go through academic admin review before public listing.
         </p>
       </div>
 
@@ -400,9 +405,9 @@ export default function NewCoursePage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label>Category *</Label>
+                <Label htmlFor="course-category-select">Category *</Label>
                 <Select value={category} onValueChange={(value) => setCategory(value as CourseCategory)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="course-category-select">
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
@@ -413,15 +418,18 @@ export default function NewCoursePage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <div className="rounded-lg border p-3 space-y-2">
-                  <p className="text-xs text-muted-foreground">Manage categories (add or rename)</p>
+                <div className="rounded-xl border border-border bg-[#F8FAFB] p-3 space-y-2">
+                  <Label htmlFor="new-category-name" className="text-xs text-muted-foreground">
+                    Manage categories (add or rename)
+                  </Label>
                   <div className="flex gap-2">
                     <Input
+                      id="new-category-name"
                       placeholder="New category name"
                       value={newCategory}
                       onChange={(e) => setNewCategory(e.target.value)}
                     />
-                    <Button type="button" variant="outline" onClick={handleAddCategory}>
+                    <Button type="button" variant="outline" onClick={handleAddCategory} className="min-h-11">
                       Add
                     </Button>
                   </div>
@@ -431,11 +439,15 @@ export default function NewCoursePage() {
                         <div key={cat.id} className="flex items-center gap-2">
                           {editingCategoryId === cat.id ? (
                             <>
+                              <Label htmlFor={`edit-category-${cat.id}`} className="sr-only">
+                                Rename category {cat.name}
+                              </Label>
                               <Input
+                                id={`edit-category-${cat.id}`}
                                 value={editingCategoryName}
                                 onChange={(e) => setEditingCategoryName(e.target.value)}
                               />
-                              <Button type="button" size="sm" onClick={handleEditCategory}>
+                              <Button type="button" size="sm" variant="cta" onClick={handleEditCategory}>
                                 Save
                               </Button>
                               <Button
@@ -478,9 +490,9 @@ export default function NewCoursePage() {
                 </div>
               </div>
               <div className="grid gap-2">
-                <Label>Level *</Label>
+                <Label htmlFor="course-level-select">Level *</Label>
                 <Select value={level} onValueChange={(value) => setLevel(value as CourseLevel)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="course-level-select">
                     <SelectValue placeholder="Select level" />
                   </SelectTrigger>
                   <SelectContent>
@@ -593,27 +605,30 @@ export default function NewCoursePage() {
                   )}
                 </div>
                 <div className="grid gap-2">
-                  <Label>Lesson Title</Label>
+                  <Label htmlFor={`lesson-title-${index}`}>Lesson Title</Label>
                   <Input
+                    id={`lesson-title-${index}`}
                     value={lesson.title}
                     onChange={(e) => updateLesson(index, { title: e.target.value })}
                     placeholder="e.g. Introduction to the Course"
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label className="flex items-center gap-2">
-                    <FileVideo className="h-4 w-4" />
+                  <Label htmlFor={`lesson-url-${index}`} className="flex items-center gap-2">
+                    <FileVideo className="h-4 w-4 text-[#613399]" />
                     YouTube Video URL *
                   </Label>
                   <Input
+                    id={`lesson-url-${index}`}
                     value={lesson.videoUrl}
                     onChange={(e) => updateLesson(index, { videoUrl: e.target.value })}
                     placeholder="https://youtu.be/VIDEOID"
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label>Lesson Duration (minutes)</Label>
+                  <Label htmlFor={`lesson-duration-${index}`}>Lesson Duration (minutes)</Label>
                   <Input
+                    id={`lesson-duration-${index}`}
                     type="number"
                     value={lesson.duration}
                     onChange={(e) => updateLesson(index, { duration: Number(e.target.value) || 0 })}
@@ -653,7 +668,7 @@ export default function NewCoursePage() {
         </Card>
 
         <div className="flex gap-2">
-          <Button type="submit" disabled={isSubmitting} className="bg-blue-600 text-white hover:bg-blue-700">
+          <Button type="submit" variant="cta" disabled={isSubmitting} className="min-h-11 rounded-xl">
             {isSubmitting ? "Creating..." : "Create Course"}
           </Button>
           <Button type="button" variant="outline" asChild>
