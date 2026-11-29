@@ -11,7 +11,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core"
 
-export const userRoleEnum = pgEnum("user_role", ["student", "instructor", "admin", "finance"])
+export const userRoleEnum = pgEnum("user_role", ["student", "instructor", "admin", "finance", "partner"])
 export const paymentStatusEnum = pgEnum("payment_status", [
   "pending",
   "processing",

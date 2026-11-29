@@ -27,7 +27,7 @@ export interface EmailSendResult {
   skipped?: boolean
 }
 
-export type WelcomeEmailRole = "student" | "instructor" | "admin" | "finance"
+export type WelcomeEmailRole = "student" | "instructor" | "admin" | "finance" | "partner"
 
 export interface WelcomeEmailParams {
   to: string

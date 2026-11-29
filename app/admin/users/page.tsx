@@ -24,6 +24,7 @@ const ROLE_LABEL: Record<UserRole, string> = {
   instructor: "Instructors",
   admin: "Admins",
   finance: "Finance",
+  partner: "Partners",
 }
 
 const ROLE_ICON: Record<UserRole, typeof Users> = {
@@ -31,6 +32,7 @@ const ROLE_ICON: Record<UserRole, typeof Users> = {
   instructor: UserRound,
   admin: ShieldCheck,
   finance: UserCog,
+  partner: Users,
 }
 
 export default function AdminUsersPage() {
@@ -114,7 +116,7 @@ export default function AdminUsersPage() {
 
   const groupedUsers = useMemo(() => {
     const roles: UserRole[] =
-      roleFilter === "all" ? ["student", "instructor", "admin", "finance"] : [roleFilter]
+      roleFilter === "all" ? ["student", "instructor", "partner", "admin", "finance"] : [roleFilter]
 
     return roles.map((role) => ({
       role,
@@ -127,6 +129,7 @@ export default function AdminUsersPage() {
       total: users.length,
       student: users.filter((u) => u.role === "student").length,
       instructor: users.filter((u) => u.role === "instructor").length,
+      partner: users.filter((u) => u.role === "partner").length,
       admin: users.filter((u) => u.role === "admin").length,
       finance: users.filter((u) => u.role === "finance").length,
     }
@@ -255,6 +258,7 @@ export default function AdminUsersPage() {
                 <SelectItem value="all">All Categories</SelectItem>
                 <SelectItem value="student">Students</SelectItem>
                 <SelectItem value="instructor">Instructors</SelectItem>
+                <SelectItem value="partner">Partners</SelectItem>
                 <SelectItem value="admin">Admins</SelectItem>
                 <SelectItem value="finance">Finance</SelectItem>
               </SelectContent>

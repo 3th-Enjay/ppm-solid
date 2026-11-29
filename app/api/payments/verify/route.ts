@@ -7,6 +7,7 @@ import { evaluateVerification } from "@/lib/payments/verification"
 import { paystackService } from "@/lib/paystack"
 import { getCurrentUserFromRequest, requireRole } from "@/lib/authorization"
 import { notifyPaymentAndEnrollmentSuccess } from "@/lib/email"
+import { handlePaymentCompletedCommissionHook } from "@/lib/payments/commission-hook"
 
 const MAX_VERIFICATION_ATTEMPTS = 5
 
@@ -338,6 +339,10 @@ export async function GET(request: NextRequest) {
         courseIds,
         channel: verification.channel,
         paidAt: verification.paidAt || new Date(),
+      })
+      await handlePaymentCompletedCommissionHook({
+        paymentId: payment.id,
+        reference,
       })
     } else {
       await db.updatePaymentByReference(reference, {

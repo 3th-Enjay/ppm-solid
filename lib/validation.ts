@@ -34,6 +34,7 @@ export const studentRegisterSchema = registerBaseSchema
     guardianName: z.string().optional(),
     guardianEmail: z.string().optional().or(z.literal("")),
     guardianPhone: z.string().optional().or(z.literal("")),
+    refCode: z.string().trim().max(40).optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match",

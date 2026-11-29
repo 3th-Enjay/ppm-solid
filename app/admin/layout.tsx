@@ -9,6 +9,7 @@ import {
   Building2,
   Calendar,
   CreditCard,
+  Handshake,
   ReceiptText,
   Settings,
   Tags,
@@ -30,6 +31,9 @@ const adminNavItems: DashboardNavItem[] = [
   { name: "Categories", href: "/admin/categories", icon: Tags },
   { name: "Users", href: "/admin/users", icon: Users },
   { name: "Students", href: "/admin/students", icon: Users },
+  { name: "Partner Management", href: "/admin/partners", icon: Handshake },
+  { name: "Partner Applications", href: "/admin/partners/applications", icon: Handshake },
+  { name: "Partner Payouts", href: "/admin/partners/payouts", icon: CreditCard },
   { name: "Payments", href: "/admin/payments", icon: CreditCard },
   { name: "Installments", href: "/admin/payments/installments", icon: ReceiptText },
   { name: "Settings", href: "/admin/settings", icon: Settings },
@@ -43,6 +47,8 @@ function resolveAdminHeaderTitle(pathname: string): string {
   if (pathname.startsWith("/admin/categories")) return "Category Architecture"
   if (pathname.startsWith("/admin/users")) return "User Directory"
   if (pathname.startsWith("/admin/students")) return "Student Directory"
+  if (pathname.startsWith("/admin/partners/applications")) return "Partner Applications"
+  if (pathname.startsWith("/admin/partners")) return "Partner Management"
   if (pathname.startsWith("/admin/payments/installments")) return "Tuition Installments"
   if (pathname.startsWith("/admin/payments/verify")) return "Payment Verification"
   if (pathname.startsWith("/admin/payments")) return "Payment Oversight"

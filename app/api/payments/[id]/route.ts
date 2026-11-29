@@ -1,14 +1,21 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { ZodError } from "zod"
+import { canAccessOwnedResource, getCurrentUserFromRequest, requireRole } from "@/lib/authorization"
 import { getDB } from "@/lib/db"
-import { paymentRefundSchema } from "@/lib/validation"
+import { handlePaymentRefundedCommissionHook } from "@/lib/payments/commission-hook"
 import { paystackService } from "@/lib/paystack"
+import { paymentRefundSchema } from "@/lib/validation"
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const actingUser = await getCurrentUserFromRequest(request)
+    if (!actingUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
     const { id } = await params
     const db = getDB() as any
 
@@ -25,6 +32,11 @@ export async function GET(
       return NextResponse.json({ error: "Payment not found" }, { status: 404 })
     }
 
+    const isPrivileged = actingUser.role === "admin" || actingUser.role === "finance"
+    if (!isPrivileged && !canAccessOwnedResource(actingUser, payment.userId)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
     return NextResponse.json({ payment })
   } catch (error) {
     console.error("Get payment error:", error)
@@ -37,6 +49,17 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const actingUser = await getCurrentUserFromRequest(request)
+    if (!actingUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    try {
+      requireRole(actingUser, ["admin", "finance"])
+    } catch {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
     const { id } = await params
     const body = await request.json()
     const validated = paymentRefundSchema.parse(body)
@@ -56,6 +79,12 @@ export async function PATCH(
         reference: updated.reference,
         amount: updated.amount,
         currency: updated.currency,
+      })
+      await handlePaymentRefundedCommissionHook({
+        paymentId: updated.id,
+        reference: updated.reference,
+        reason: validated.refundReason || "Admin/Finance refund",
+        actorId: actingUser.id,
       })
     }
 

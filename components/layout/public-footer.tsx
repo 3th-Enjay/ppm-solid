@@ -57,6 +57,11 @@ export function PublicFooter() {
                   Teach at SkillUp
                 </Link>
               </li>
+              <li>
+                <Link href="/partners" className="transition-colors hover:text-white">
+                  Partner With Us
+                </Link>
+              </li>
             </ul>
           </div>
 

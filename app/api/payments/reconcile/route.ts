@@ -6,6 +6,7 @@ import { paystackService } from "@/lib/paystack"
 import { notifyManualReviewAlert } from "@/lib/payment-alerts"
 import { expirePaymentIfStale, logPaymentEvent } from "@/lib/payments/runtime"
 import { evaluateVerification } from "@/lib/payments/verification"
+import { handlePaymentCompletedCommissionHook } from "@/lib/payments/commission-hook"
 
 function canRunReconciliation(request: Request) {
   const token = getTokenFromRequest(request)
@@ -259,6 +260,10 @@ async function runReconciliation(request: Request) {
 
         if (completed) {
           await grantAccessForPayment(db, completed, payment.reference)
+          await handlePaymentCompletedCommissionHook({
+            paymentId: completed.id,
+            reference: payment.reference,
+          })
         }
         await logPaymentEvent(db, {
           reference: payment.reference,

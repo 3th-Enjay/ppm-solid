@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server"
 import type { User } from "@/lib/types"
+import type { Role } from "@/lib/authorization"
 import { getCurrentUserFromRequest, requireAuthentication, requireOwnership, requirePermission, requireRole } from "@/lib/authorization"
 
 export async function getCurrentUser(request: Request | NextRequest): Promise<User | null> {
@@ -11,7 +12,7 @@ export async function requireAuth(request: Request | NextRequest): Promise<User>
   return requireAuthentication(user) as User
 }
 
-export async function requireRoleAuth(request: Request | NextRequest, allowedRoles: "student" | "instructor" | "admin" | "finance" | Array<"student" | "instructor" | "admin" | "finance">): Promise<User> {
+export async function requireRoleAuth(request: Request | NextRequest, allowedRoles: Role | Role[]): Promise<User> {
   const user = await requireAuth(request)
   requireRole(user, allowedRoles)
   return user

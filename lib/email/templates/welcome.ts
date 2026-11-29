@@ -14,6 +14,7 @@ export function renderWelcomeEmail(params: { name: string; role?: string }): { s
     params.role === "instructor" ||
     params.role === "admin" ||
     params.role === "finance" ||
+    params.role === "partner" ||
     params.role === "student"
       ? params.role
       : "student"
@@ -90,6 +91,21 @@ export function renderWelcomeEmail(params: { name: string; role?: string }): { s
         "Update your temporary credentials upon first sign-in.",
       ],
       closing: "For billing system queries or ledger auditing assistance, reach out directly to the operations desk.",
+    },
+    partner: {
+      subject: `Welcome to the ${senderName} Partner Portal`,
+      title: "Partner Dashboard Ready",
+      badge: "Approved Partner Account",
+      intro: `Hi ${params.name}, your ${senderName} partner account has been provisioned. Complete your onboarding checklist and KYC verification to activate your referral links and track commissions.`,
+      buttonText: "Open Partner Dashboard",
+      buttonUrl: `${appUrl}/partner`,
+      highlights: [
+        "Complete your partner onboarding checklist, KYC details, and payout bank setup.",
+        "Access your unique referral link and campaign tracking tools.",
+        "Monitor referred student registrations, instalment payments, and monthly marginal brackets.",
+        "Download official marketing assets and track verified commission payouts.",
+      ],
+      closing: "For partnership support or coordination queries, reply directly to this email.",
     },
   }
 

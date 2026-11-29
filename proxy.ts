@@ -2,11 +2,12 @@ import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { isValidSessionToken } from "@/lib/session-token"
 
-const PROTECTED_PREFIXES = ["/admin", "/dashboard", "/instructor", "/finance", "/checkout"]
+const PROTECTED_PREFIXES = ["/admin", "/dashboard", "/instructor", "/finance", "/partner", "/checkout"]
 
 const PUBLIC_PREFIXES = [
   "/",
   "/courses",
+  "/partners",
   "/about",
   "/contact",
   "/faq",

@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
@@ -46,8 +46,29 @@ export function StudentSignupForm() {
   const { toast } = useToast()
 
   const programmeParam = searchParams.get("programme")
+  const refParam = searchParams.get("ref")?.trim() || ""
   const programmeCode =
     programmeParam === "skill-acquisition" ? "SKILL_ACQUISITION" : "CAREER_READINESS"
+
+  const [referredPartnerName, setReferredPartnerName] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!refParam) return
+    let cancelled = false
+    fetch(`/api/referrals/resolve?code=${encodeURIComponent(refParam)}&path=/register`, {
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.valid && data?.partnerDisplayName) {
+          setReferredPartnerName(data.partnerDisplayName)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [refParam])
 
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
@@ -104,6 +125,7 @@ export function StudentSignupForm() {
           studentCategory,
           guardianName: studentCategory === "minor" ? guardianName.trim() : undefined,
           guardianEmail: studentCategory === "minor" ? guardianEmail.trim().toLowerCase() : "",
+          refCode: refParam || undefined,
           acceptTerms: true,
         }),
       })
@@ -152,11 +174,18 @@ export function StudentSignupForm() {
       <CardHeader className="space-y-3 border-b border-border/70 bg-[#F8FAFB] px-6 py-6 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Badge variant="lavender">Student Account</Badge>
-          {programmeParam ? (
-            <Badge variant="mint" className="text-[11px]">
-              {programmeCode === "SKILL_ACQUISITION" ? "Skill Acquisition" : "Career Readiness"}
-            </Badge>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {referredPartnerName ? (
+              <Badge variant="outline" className="text-[11px] text-[#0A5C4A] border-[#0A5C4A]/30 bg-[#D6FFF6]/40">
+                Referred via {referredPartnerName}
+              </Badge>
+            ) : null}
+            {programmeParam ? (
+              <Badge variant="mint" className="text-[11px]">
+                {programmeCode === "SKILL_ACQUISITION" ? "Skill Acquisition" : "Career Readiness"}
+              </Badge>
+            ) : null}
+          </div>
         </div>
         <div className="space-y-1">
           <CardTitle as="h1" className="font-display text-2xl font-extrabold tracking-tight text-[#231651]">

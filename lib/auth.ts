@@ -1,6 +1,6 @@
 // Authentication utilities with bcrypt and JWT
 import { getDB } from "./db"
-import type { PendingRegistration, StudentRegistrationProfile, User } from "./types"
+import type { PendingRegistration, StudentRegistrationProfile, User, UserRole } from "./types"
 import bcrypt from "bcryptjs"
 import jwt from "jsonwebtoken"
 import crypto from "crypto"
@@ -17,7 +17,7 @@ type PendingRegistrationInput = {
   email: string
   password: string
   name: string
-  role: "student" | "instructor" | "admin" | "finance"
+  role: UserRole
   studentProfile?: Omit<StudentRegistrationProfile, "submittedAt">
   extraUserFields?: Partial<Pick<User, "bio" | "avatar" | "instructorProfile">>
 }
@@ -204,7 +204,7 @@ export const authService = {
     email: string,
     password: string,
     name: string,
-    role: "student" | "instructor" | "admin" | "finance" = "student"
+    role: UserRole = "student"
   ): Promise<{ user: User; token: string }> {
     const db = getDB()
     const normalizedEmail = email.trim().toLowerCase()
@@ -240,7 +240,7 @@ export const authService = {
     email: string,
     password: string,
     name: string,
-    role: "student" | "instructor" | "admin" | "finance" = "student",
+    role: UserRole = "student",
     studentProfile?: Omit<StudentRegistrationProfile, "submittedAt">,
     extraUserFields?: Partial<Pick<User, "bio" | "avatar" | "instructorProfile">> & {
       studentCategory?: "adult" | "minor"
@@ -253,8 +253,8 @@ export const authService = {
       registrationDraft?: any
     }
   ): Promise<PendingRegistrationResult> {
-    if (role === "admin" || role === "finance") {
-      throw new Error("Administrative roles cannot be registered via self-service signup")
+    if (role === "admin" || role === "finance" || role === "partner") {
+      throw new Error("Administrative, finance, and partner roles cannot be registered via self-service signup")
     }
     const db = getDB()
     const normalizedEmail = email.trim().toLowerCase()
@@ -409,6 +409,24 @@ export const authService = {
           }
         } catch (enrolErr) {
           console.error("Failed to auto-provision programme enrolment on OTP verify:", enrolErr)
+        }
+      }
+
+      // Bind first-touch lifetime partner attribution if registration carried verified referral metadata
+      if (draft?.referralMeta) {
+        try {
+          const { isPostgresBackend } = await import("./db")
+          if (isPostgresBackend()) {
+            const { bindStudentAttributionOnVerification } = await import("./partner/attribution")
+            await bindStudentAttributionOnVerification({
+              studentUserId: user.id,
+              studentEmail: user.email,
+              studentPhone: pendingRegistration.studentProfile?.phoneNumber,
+              referralMeta: draft.referralMeta,
+            })
+          }
+        } catch (attrErr) {
+          console.error("Failed to bind partner attribution on OTP verify:", attrErr)
         }
       }
 

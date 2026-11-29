@@ -5,6 +5,7 @@ const ROLE_HOME: Record<UserRole, string> = {
   instructor: "/instructor",
   admin: "/admin",
   finance: "/finance",
+  partner: "/partner",
 }
 
 export function getRoleHomePath(role?: string): string {

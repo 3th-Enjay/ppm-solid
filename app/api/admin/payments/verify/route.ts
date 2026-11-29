@@ -8,6 +8,7 @@ import { notifyManualReviewAlert } from "@/lib/payment-alerts"
 import { logPaymentEvent } from "@/lib/payments/runtime"
 import { evaluateVerification } from "@/lib/payments/verification"
 import { notifyPaymentAndEnrollmentSuccess } from "@/lib/email"
+import { handlePaymentCompletedCommissionHook } from "@/lib/payments/commission-hook"
 
 const verifyActionSchema = z.object({
   reference: z.string().min(3),
@@ -232,6 +233,10 @@ export async function POST(request: Request) {
         courseIds: payment.courseIds && payment.courseIds.length > 0 ? payment.courseIds : [payment.courseId],
         channel: verification.channel,
         paidAt: verification.paidAt || new Date(),
+      })
+      await handlePaymentCompletedCommissionHook({
+        paymentId: completed.id,
+        reference: validated.reference,
       })
     }
     await logPaymentEvent(db, {

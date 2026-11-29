@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server"
 import { ZodError } from "zod"
 import { authService, generateGuardianConsentToken } from "@/lib/auth"
-import { getDB } from "@/lib/db"
+import { getDB, isPostgresBackend } from "@/lib/db"
 import { sendGuardianConsentEmail } from "@/lib/email"
 import { recordOnboardingEvent } from "@/lib/onboarding-event-log"
 import { buildVerifyOtpRoute, getOtpResendCooldownSeconds } from "@/lib/onboarding-flow"
+import { resolvePreRegistrationReferral } from "@/lib/partner/attribution"
 import { getTrainingLocationStartDate, ONLINE_TRAINING } from "@/lib/student-registration"
 import { studentRegisterSchema } from "@/lib/validation"
 
@@ -29,6 +30,18 @@ export async function POST(request: Request) {
       )
     }
 
+    let referralMeta = null
+    if (isPostgresBackend()) {
+      try {
+        referralMeta = await resolvePreRegistrationReferral({
+          request,
+          fallbackRefCode: validated.refCode,
+        })
+      } catch (refErr) {
+        console.error("Non-blocking pre-registration referral resolution error:", refErr)
+      }
+    }
+
     const extraUserFields = {
       studentCategory: validated.studentCategory,
       dateOfBirth: validated.dateOfBirth ? new Date(validated.dateOfBirth) : undefined,
@@ -45,6 +58,7 @@ export async function POST(request: Request) {
         studentCategory: validated.studentCategory,
         schoolName: validated.schoolName,
         gradeLevel: validated.gradeLevel,
+        referralMeta,
       },
     }
 

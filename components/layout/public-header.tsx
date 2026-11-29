@@ -51,12 +51,14 @@ export function PublicHeader() {
   const navLinks = [
     { href: "/#programmes", label: "Programmes", match: "/#programmes" },
     { href: "/courses", label: "Courses", match: "/courses" },
+    { href: "/partners", label: "Partners", match: "/partners" },
     { href: "/about", label: "About", match: "/about" },
     { href: "/verify", label: "Verify", match: "/verify" },
   ]
 
   const isActive = (match: string) => {
     if (match === "/courses") return pathname.startsWith("/courses")
+    if (match === "/partners") return pathname.startsWith("/partners")
     if (match === "/verify") return pathname.startsWith("/verify")
     return pathname === match
   }

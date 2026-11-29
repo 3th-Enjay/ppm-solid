@@ -5,6 +5,10 @@ import { notifyManualReviewAlert } from "@/lib/payment-alerts"
 import { logPaymentEvent } from "@/lib/payments/runtime"
 import { evaluateVerification } from "@/lib/payments/verification"
 import { notifyPaymentAndEnrollmentSuccess } from "@/lib/email"
+import {
+  handlePaymentCompletedCommissionHook,
+  handlePaymentRefundedCommissionHook,
+} from "@/lib/payments/commission-hook"
 
 export async function POST(request: Request) {
   const rawBody = await request.text()
@@ -250,6 +254,10 @@ export async function POST(request: Request) {
           channel,
           paidAt: paidAt ? new Date(paidAt) : new Date(),
         })
+        await handlePaymentCompletedCommissionHook({
+          paymentId: currentPayment.id,
+          reference,
+        })
         break
       }
       case "charge.failed": {
@@ -296,6 +304,11 @@ export async function POST(request: Request) {
           source: "api/payments/webhook",
           status: "refunded",
           message: "Refund processed webhook received.",
+        })
+        await handlePaymentRefundedCommissionHook({
+          paymentId: payment.id,
+          reference,
+          reason: "Paystack refund.processed webhook",
         })
         break
       }

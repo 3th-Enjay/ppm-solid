@@ -3,7 +3,7 @@
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { BarChart3, CreditCard, Home } from "lucide-react"
+import { BarChart3, CreditCard, Handshake, Home } from "lucide-react"
 import { useAuthStore } from "@/lib/store"
 import { getRoleHomePath } from "@/lib/role-routing"
 import { clientLogout, makeLogoutGuard } from "@/lib/client-logout"
@@ -14,11 +14,13 @@ import { MotifLoadingState } from "@/components/brand/motifs"
 const financeNavItems: DashboardNavItem[] = [
   { name: "Dashboard", href: "/finance", icon: Home },
   { name: "Transactions", href: "/finance/transactions", icon: CreditCard },
+  { name: "Partner Liability", href: "/finance/partners", icon: Handshake },
   { name: "Reports", href: "/finance/reports", icon: BarChart3 },
 ]
 
 function resolveFinanceHeaderTitle(pathname: string): string {
   if (pathname.startsWith("/finance/transactions")) return "Transactions Ledger"
+  if (pathname.startsWith("/finance/partners")) return "Partner Liability & Reconciliation"
   if (pathname.startsWith("/finance/reports")) return "Financial Reports"
   return "Finance Dashboard"
 }

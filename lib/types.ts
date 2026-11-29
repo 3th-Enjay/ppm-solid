@@ -1,6 +1,6 @@
 // Core type definitions for the SkillUp platform
 
-export type UserRole = "student" | "instructor" | "admin" | "finance"
+export type UserRole = "student" | "instructor" | "admin" | "finance" | "partner"
 export type StudentGender = "male" | "female" | "other" | "prefer_not_to_say"
 export type TrainingLocation = "enugu" | "abuja"
 
